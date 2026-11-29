@@ -24,6 +24,7 @@ pub mod menu;
 pub mod notice;
 pub mod notification_template;
 pub mod order;
+pub mod page_block;
 pub mod payment;
 pub mod pending_registration;
 pub mod points;
@@ -74,6 +75,7 @@ pub use menu::{FOOTER_KEY, HEADER_KEY, MENU_KEYS, MenuItem, menu_label};
 pub use notice::{Notice, NoticeCandidate};
 pub use notification_template::NotificationTemplate;
 pub use order::{Order, OrderLine, RecentOrder};
+pub use page_block::{FaqItem, PageBlock};
 pub use payment::{Payment, PaymentMethod, WebhookEvent};
 pub use pending_registration::PendingRegistration;
 pub use post::{

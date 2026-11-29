@@ -2258,3 +2258,219 @@ document.addEventListener("change", (event) => {
             box.checked = master.checked;
         });
 });
+
+// Page builder block editor (CMS_SPEC §10): the shared
+// editor on the content-page and blog-post forms. The
+// server renders one fieldset per block (plus hidden
+// templates); this module clones, reorders and removes
+// fieldsets and serialises the list into the form's
+// hidden `blocks` field on every change. The server
+// re-validates the JSON at save — this is a convenience,
+// never the authority.
+(function () {
+    // A compact combobox wiring for cloned fieldsets: the
+    // main combobox module wires what exists at page load,
+    // and a block added afterwards needs the same behaviour
+    // (search filter + click to choose) for its picker.
+    function wireCombobox(wrap) {
+        const input = wrap.querySelector("[data-combobox-input]");
+        const select = wrap.querySelector("[data-combobox-select]");
+        if (!input || !select || wrap.classList.contains("is-enhanced")) {
+            return;
+        }
+        wrap.classList.add("is-enhanced");
+        const list = document.createElement("ul");
+        list.className = "admin-combobox-list";
+        list.hidden = true;
+        wrap.appendChild(list);
+        const chosen = () =>
+            Array.from(select.options).find((o) => o.value !== "" && o.value === select.value);
+        const syncInput = () => {
+            const c = chosen();
+            input.value = c ? c.textContent.trim() : "";
+        };
+        const close = () => {
+            list.hidden = true;
+        };
+        const open = () => {
+            const q = input.value.trim().toLowerCase();
+            list.innerHTML = "";
+            Array.from(select.options)
+                .filter((o) => o.value !== "")
+                .filter((o) => !q || o.textContent.trim().toLowerCase().includes(q))
+                .forEach((o) => {
+                    const li = document.createElement("li");
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "admin-combobox-option";
+                    btn.textContent = o.textContent.trim();
+                    btn.addEventListener("click", () => {
+                        select.value = o.value;
+                        select.dispatchEvent(new Event("change", { bubbles: true }));
+                        syncInput();
+                        close();
+                    });
+                    li.appendChild(btn);
+                    list.appendChild(li);
+                });
+            list.hidden = list.children.length === 0;
+        };
+        input.addEventListener("focus", open);
+        input.addEventListener("input", open);
+        const toggle = wrap.querySelector("[data-combobox-toggle]");
+        if (toggle) {
+            toggle.addEventListener("click", () => {
+                if (list.hidden) {
+                    open();
+                } else {
+                    close();
+                }
+            });
+        }
+        document.addEventListener("click", (event) => {
+            if (!wrap.contains(event.target)) {
+                close();
+            }
+        });
+        select.addEventListener("change", syncInput);
+        syncInput();
+    }
+
+    const FAQ_ITEM_HTML =
+        '<label class="pb-editor-field">質問<input type="text" data-faq-question value=""></label>' +
+        '<label class="pb-editor-field">回答（Markdown）<textarea data-faq-answer rows="3"></textarea></label>' +
+        '<button type="button" class="secondary-button" data-faq-remove>この質問を削除</button>';
+
+    document.querySelectorAll("[data-pb-editor]").forEach((root) => {
+        const list = root.querySelector("[data-pb-list]");
+        const json = root.querySelector("[data-pb-json]");
+        const templates = root.querySelector(".pb-editor-templates");
+        if (!list || !json || !templates) {
+            return;
+        }
+        const field = (fieldset, name) => {
+            const el = fieldset.querySelector('[data-field="' + name + '"]');
+            return el ? el.value : "";
+        };
+        const serialize = () => {
+            const blocks = [];
+            list.querySelectorAll(":scope > fieldset[data-block-type]").forEach((fs) => {
+                const type = fs.dataset.blockType;
+                if (type === "hero") {
+                    blocks.push({
+                        type,
+                        headline: field(fs, "headline"),
+                        subtext: field(fs, "subtext"),
+                        image_path: field(fs, "image_path"),
+                        cta_label: field(fs, "cta_label"),
+                        cta_url: field(fs, "cta_url"),
+                    });
+                } else if (type === "rich_text") {
+                    blocks.push({ type, body: field(fs, "body") });
+                } else if (type === "image") {
+                    blocks.push({
+                        type,
+                        image_path: field(fs, "image_path"),
+                        caption: field(fs, "caption"),
+                        alt: field(fs, "alt"),
+                        link_url: field(fs, "link_url"),
+                    });
+                } else if (type === "image_text") {
+                    blocks.push({
+                        type,
+                        image_path: field(fs, "image_path"),
+                        headline: field(fs, "headline"),
+                        body: field(fs, "body"),
+                        image_side: field(fs, "image_side"),
+                    });
+                } else if (type === "product") {
+                    blocks.push({ type, product_id: parseInt(field(fs, "product_id"), 10) || 0 });
+                } else if (type === "category") {
+                    blocks.push({
+                        type,
+                        category_id: parseInt(field(fs, "category_id"), 10) || 0,
+                    });
+                } else if (type === "cta") {
+                    blocks.push({
+                        type,
+                        text: field(fs, "text"),
+                        button_label: field(fs, "button_label"),
+                        button_url: field(fs, "button_url"),
+                    });
+                } else if (type === "faq") {
+                    const items = [];
+                    fs.querySelectorAll("[data-faq-item]").forEach((item) => {
+                        items.push({
+                            question: item.querySelector("[data-faq-question]").value,
+                            answer: item.querySelector("[data-faq-answer]").value,
+                        });
+                    });
+                    blocks.push({ type, items });
+                } else if (type === "spacer") {
+                    blocks.push({ type, style: field(fs, "style") });
+                } else if (type === "html") {
+                    blocks.push({ type, html: field(fs, "html") });
+                }
+            });
+            json.value = JSON.stringify(blocks);
+        };
+        root.addEventListener("input", serialize);
+        root.addEventListener("change", serialize);
+        root.addEventListener("click", (event) => {
+            const addBtn = event.target.closest("[data-pb-add]");
+            if (addBtn) {
+                const picker = root.querySelector("[data-pb-type]");
+                const template = templates.querySelector(
+                    'fieldset[data-block-type="' + picker.value + '"]'
+                );
+                if (template) {
+                    const clone = template.cloneNode(true);
+                    clone.removeAttribute("hidden");
+                    clone.removeAttribute("data-block-template");
+                    list.appendChild(clone);
+                    clone.querySelectorAll("[data-combobox]").forEach(wireCombobox);
+                    serialize();
+                    clone.scrollIntoView({ block: "nearest" });
+                }
+                return;
+            }
+            const removeBtn = event.target.closest("[data-pb-remove]");
+            if (removeBtn) {
+                removeBtn.closest("fieldset[data-block-type]").remove();
+                serialize();
+                return;
+            }
+            const moveBtn = event.target.closest("[data-pb-move]");
+            if (moveBtn) {
+                const fs = moveBtn.closest("fieldset[data-block-type]");
+                if (moveBtn.dataset.pbMove === "up" && fs.previousElementSibling) {
+                    fs.parentNode.insertBefore(fs, fs.previousElementSibling);
+                }
+                if (moveBtn.dataset.pbMove === "down" && fs.nextElementSibling) {
+                    fs.parentNode.insertBefore(fs.nextElementSibling, fs);
+                }
+                serialize();
+                return;
+            }
+            const faqAdd = event.target.closest("[data-faq-add]");
+            if (faqAdd) {
+                const items = faqAdd
+                    .closest("fieldset[data-block-type]")
+                    .querySelector("[data-faq-items]");
+                const item = document.createElement("div");
+                item.className = "pb-faq-item-edit";
+                item.setAttribute("data-faq-item", "");
+                item.innerHTML = FAQ_ITEM_HTML;
+                items.appendChild(item);
+                serialize();
+                return;
+            }
+            const faqRemove = event.target.closest("[data-faq-remove]");
+            if (faqRemove) {
+                faqRemove.closest("[data-faq-item]").remove();
+                serialize();
+            }
+        });
+        serialize();
+    });
+})();

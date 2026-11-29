@@ -106,7 +106,7 @@ async fn landing_page(
             render(LandingView {
                 header,
                 title: page.title.clone(),
-                body_html: content_page_service::render_landing_body(&pool, &page).await,
+                body_html: content_page_service::render_page(&pool, &page).await,
                 meta_description,
             })
         }
@@ -148,7 +148,7 @@ async fn page_response(
         Ok(Some(page)) => render(ContentView {
             header,
             title: page.title.clone(),
-            body_html: content_page_service::render_body(&page),
+            body_html: content_page_service::render_page(pool, &page).await,
             updated_label: Some(page.updated_long_label()),
         }),
         Ok(None) => {

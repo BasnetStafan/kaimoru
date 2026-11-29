@@ -93,6 +93,26 @@ pub fn render_body(page: &ContentPage) -> String {
     html
 }
 
+/// Renders a page for its public surface, builder-aware
+/// (CMS_SPEC §10): a page with blocks renders them with
+/// embed expansion; a page without keeps its exact
+/// historical behaviour — landing bodies expand embeds,
+/// standard bodies do not.
+pub async fn render_page(pool: &PgPool, page: &ContentPage) -> String {
+    if page.has_blocks() {
+        return crate::services::page_block_service::render(
+            pool,
+            &crate::models::page_block::stored_blocks(&page.blocks),
+        )
+        .await;
+    }
+    if page.is_landing() {
+        render_landing_body(pool, page).await
+    } else {
+        render_body(page)
+    }
+}
+
 /// Renders a landing page's body with its embed shortcodes
 /// expanded (CMS_SPEC §9): the cached standard render first
 /// (no product data, no form — see [`render_body`]), then

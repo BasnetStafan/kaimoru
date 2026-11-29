@@ -82,6 +82,9 @@ pub struct PostInput {
     pub status: String,
     /// Publication instant as typed (`datetime-local`, JST).
     pub published_at: String,
+    /// Builder blocks as submitted: the editor's JSON
+    /// (CMS_SPEC §10); empty means no blocks.
+    pub blocks: String,
 }
 
 impl From<&Post> for PostInput {
@@ -103,6 +106,7 @@ impl From<&Post> for PostInput {
                 .unwrap_or_default(),
             status: post.status.clone(),
             published_at: published_at_input(post.published_at),
+            blocks: post.blocks.clone(),
         }
     }
 }
@@ -133,6 +137,9 @@ pub struct ValidatedPost {
     /// typed; the save paths resolve the empty case
     /// (`resolve_published_at`).
     pub published_at: Option<DateTime<Utc>>,
+    /// Builder blocks in canonical storage form; `[]` =
+    /// body only.
+    pub blocks: String,
 }
 
 /// Whether a slug satisfies the post rule: 3–60 characters
@@ -235,8 +242,24 @@ pub fn validate_post(input: &PostInput, creating: bool) -> Result<ValidatedPost,
         category_id: None,
         status: input.status.trim().to_string(),
         published_at: None,
+        blocks: String::new(),
     };
     let mut errors = Vec::new();
+    let mut validated_blocks = "[]".to_string();
+    // Builder blocks (CMS_SPEC §10): parsed and validated
+    // whole — any failure is the one `blocks` field error,
+    // and the stored form is the canonical re-serialisation
+    // of the normalised list.
+    match crate::models::page_block::parse_blocks(&input.blocks) {
+        Ok(list) => match crate::models::page_block::validate_blocks(&list) {
+            Ok(normalised) => {
+                validated_blocks = crate::models::page_block::to_storage(&normalised);
+            }
+            Err(message) => errors.push(FieldError::new("blocks", &message)),
+        },
+        Err(message) => errors.push(FieldError::new("blocks", &message)),
+    }
+    post.blocks = validated_blocks;
     if creating {
         if !is_valid_post_slug(&post.slug) {
             errors.push(FieldError::new(
@@ -427,6 +450,7 @@ pub async fn create_post(
             body_md: &post.body_md,
             format: &post.format,
             excerpt: &post.excerpt,
+            blocks: &post.blocks,
             meta_description: &post.meta_description,
             cover_image_path: post.cover_image_path.as_deref(),
             category_id: post.category_id,
@@ -475,6 +499,7 @@ pub async fn update_post(
         && current.category_id == post.category_id
         && current.status == post.status
         && current.published_at == published_at
+        && current.blocks == post.blocks
     {
         return Ok(());
     }
@@ -495,6 +520,7 @@ pub async fn update_post(
         post.category_id,
         &post.status,
         published_at,
+        &post.blocks,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, "post.update", "post", Some(id)).await?;
@@ -531,6 +557,7 @@ pub async fn restore_revision(
         && current.format == revision.format
         && current.meta_description == revision.meta_description
         && current.excerpt == revision.excerpt
+        && current.blocks == revision.blocks
     {
         return Ok(());
     }
@@ -544,6 +571,7 @@ pub async fn restore_revision(
         &revision.format,
         &revision.excerpt,
         &revision.meta_description,
+        &revision.blocks,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, "post.restore", "post", Some(id)).await?;

@@ -36,6 +36,10 @@ pub struct ContentPage {
     pub format: String,
     /// Per-page meta description; empty falls back at render.
     pub meta_description: String,
+    /// Page builder blocks (CMS_SPEC §10) as stored: a JSON
+    /// array in [`crate::models::page_block`]'s canonical
+    /// form; `[]` renders the body exactly as before.
+    pub blocks: String,
     /// `draft` or `published`; drafts 404 on the storefront.
     pub status: String,
     /// Page type (CMS_SPEC §9): `standard` (the historic
@@ -68,6 +72,12 @@ impl ContentPage {
     /// Whether the storefront serves this page.
     pub fn is_published(&self) -> bool {
         self.status == "published"
+    }
+
+    /// Whether this page carries builder blocks: when it
+    /// does, the blocks render instead of the body.
+    pub fn has_blocks(&self) -> bool {
+        super::page_block::has_blocks(&self.blocks)
     }
 
     /// Whether the body is HTML rather than Markdown.
@@ -151,6 +161,8 @@ pub struct NewContentPage<'a> {
     pub format: &'a str,
     /// Per-page meta description.
     pub meta_description: &'a str,
+    /// Builder blocks, canonical storage form.
+    pub blocks: &'a str,
     /// `draft` or `published`.
     pub status: &'a str,
     /// Page type: `standard` or `landing` (CMS_SPEC §9).
@@ -189,6 +201,9 @@ pub struct ContentRevision {
     pub format: String,
     /// Meta description before the recording save.
     pub meta_description: String,
+    /// Builder blocks before the recording save, canonical
+    /// storage form.
+    pub blocks: String,
     /// The admin whose save or restore recorded this snapshot.
     pub edited_by: i64,
     /// When the snapshot was recorded.
@@ -229,6 +244,7 @@ mod tests {
             body_md: String::new(),
             format: "markdown".to_string(),
             meta_description: String::new(),
+            blocks: "[]".to_string(),
             status: "published".to_string(),
             layout: layout.to_string(),
             in_sitemap: true,

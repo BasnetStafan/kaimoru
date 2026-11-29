@@ -2566,3 +2566,57 @@ button.danger,
 .hub-actions a {
   white-space: nowrap;
 }
+
+/* Page builder block editor (CMS_SPEC §10): shared by the
+   content-page and blog-post forms. */
+.pb-editor-block {
+    border: 1px solid var(--line, #ddd);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 0 0 14px;
+}
+.pb-editor-block-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.pb-editor-block-title {
+    font-weight: 700;
+}
+.pb-editor-block-actions {
+    display: flex;
+    gap: 6px;
+}
+.pb-editor-field {
+    display: block;
+    margin-bottom: 10px;
+}
+.pb-editor-field input[type="text"],
+.pb-editor-field textarea,
+.pb-editor-field select {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+}
+.pb-editor-add {
+    display: flex;
+    gap: 10px;
+    align-items: end;
+    margin-top: 6px;
+}
+.pb-faq-item-edit {
+    border-top: 1px dashed var(--line, #ddd);
+    padding-top: 10px;
+    margin-top: 10px;
+}
+.pb-html-warning {
+    background: var(--danger-bg, #fdecec);
+    border: 1px solid var(--danger-line, #e5a3a3);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+}
+.pb-blocks-error {
+    white-space: pre-line;
+}

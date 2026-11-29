@@ -1,0 +1,5 @@
+{# Page builder image block. #}
+<figure class="pb-block pb-image">
+    {% if !link_url.is_empty() %}<a href="{{ link_url }}">{% endif %}<img src="{{ image_path }}" alt="{{ alt }}" loading="lazy" decoding="async">{% if !link_url.is_empty() %}</a>{% endif %}
+    {% if !caption.is_empty() %}<figcaption>{{ caption }}</figcaption>{% endif %}
+</figure>

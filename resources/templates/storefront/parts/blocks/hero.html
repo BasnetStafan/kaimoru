@@ -1,0 +1,9 @@
+{# Page builder hero block (CMS_SPEC §10). #}
+<section class="pb-block pb-hero">
+    {% if !image_path.is_empty() %}<img class="pb-hero-image" src="{{ image_path }}" alt="{{ headline }}" loading="lazy" decoding="async">{% endif %}
+    <div class="pb-hero-text">
+        <h2>{{ headline }}</h2>
+        {% if !subtext.is_empty() %}<p>{{ subtext }}</p>{% endif %}
+        {% if !cta_label.is_empty() %}<p class="pb-hero-cta"><a class="primary-button" href="{{ cta_url }}">{{ cta_label }}</a></p>{% endif %}
+    </div>
+</section>

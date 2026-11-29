@@ -104,12 +104,23 @@ pub fn render_body(post: &Post) -> String {
     {
         return html.clone();
     }
-    let rendered = if post.is_html() {
-        post.body_md.clone()
+    // A builder post renders its blocks instead of the
+    // body (CMS_SPEC §10): the block renderer returns the
+    // same marked form, and the (id, updated_at) cache
+    // entry covers it — every save bumps updated_at, so
+    // an edit can never be served stale.
+    let html = if post.has_blocks() {
+        crate::services::page_block_service::render_marked(
+            &crate::models::page_block::stored_blocks(&post.blocks),
+        )
     } else {
-        markdown::render_markdown(&post.body_md)
+        let rendered = if post.is_html() {
+            post.body_md.clone()
+        } else {
+            markdown::render_markdown(&post.body_md)
+        };
+        shortcode::mark_embeds(&rendered)
     };
-    let html = shortcode::mark_embeds(&rendered);
     if let Ok(mut cache) = RENDER_CACHE.lock() {
         cache.insert(post.id, (post.updated_at, html.clone()));
     }
@@ -339,6 +350,7 @@ mod tests {
                 body_md: "本文".to_string(),
                 format: "markdown".to_string(),
                 excerpt: excerpt.to_string(),
+                blocks: "[]".to_string(),
                 meta_description: String::new(),
                 cover_image_path: None,
                 category_id: None,
@@ -365,6 +377,7 @@ mod tests {
             body_md: "おすすめ [[product:5]] と [[category:2]] です".to_string(),
             format: "markdown".to_string(),
             excerpt: String::new(),
+            blocks: "[]".to_string(),
             meta_description: String::new(),
             cover_image_path: None,
             category_id: None,

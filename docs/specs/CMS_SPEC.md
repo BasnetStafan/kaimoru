@@ -304,3 +304,96 @@ shared-slug namespaces, standard pages' literal
 shortcodes, the sitemap opt-in, the tab filters, the
 menu editor) with the blog suite (61) and MCP suite
 (26) as regressions.
+
+## 10. Page builder (added 2026-11-29)
+
+Approved by the owner 2026-11-29 with all recommendations,
+then expanded the same day: the builder serves blog posts
+as well as pages (D1), and an HTML block was added by the
+owner's explicit direction (D5 reversed — see below).
+
+- **Opt-in per item.** `content_pages` and `posts` carry a
+  `blocks` column (migration 52; `TEXT NOT NULL DEFAULT
+  '[]'` — the codebase stores its JSON payloads as TEXT,
+  and the canonical form is the re-serialisation of the
+  validated list). When the list is non-empty the blocks
+  render and the body does not; when it is empty the body
+  renders exactly as before this section existed.
+  Revisions snapshot blocks with the words
+  (`content_revisions.blocks`, `post_revisions.blocks`),
+  and a restore restores them.
+- **Block types (10).** `hero` (headline, subtext,
+  uploaded image, CTA label+URL), `rich_text` (Markdown,
+  the body pipeline), `image` (uploaded image, caption,
+  alt, optional link), `image_text` (two columns, image
+  side selectable, Markdown text), `product` and
+  `category` (the §8 embed expansion itself — the same
+  batch load, the same cards, the same add-to-cart and
+  CSRF behaviour), `cta` (banner text + button), `faq`
+  (question/Markdown-answer pairs, a native
+  details/summary accordion), `spacer` (`space` or
+  `divider`), and `html` (below).
+- **The HTML block (owner's decision, D5 reversed).**
+  The `html` block's content is stored and rendered
+  exactly as written — NOT sanitised. That control is
+  the point of the block, and the owner directed it
+  knowingly: the editor field is labelled in Japanese as
+  raw HTML rendered as-is, with a warning that it can
+  break the page layout. The block sits behind the same
+  AREA_CONTENT permission as the rest of the CMS; no new
+  permission was added. Server-side validation still
+  applies to it: the HTML field is size-capped (20,000
+  characters) and the block counts toward the per-item
+  cap. Under the site's current CSP
+  (`script-src 'self'`, `img-src 'self' data:`,
+  `default-src 'self'`), an HTML block's markup and
+  inline styles work, but inline `<script>` and event
+  handlers do not run, external images and stylesheets
+  do not load, and only same-origin iframes load. The
+  CSP was checked and deliberately NOT loosened.
+- **Rendering.** Server-side, one template partial per
+  block type under
+  `resources/templates/storefront/parts/blocks/`, shared
+  by the standard layout, the landing minimal chrome,
+  the blog post page and both admin previews. Product
+  and category blocks emit the §8 shortcode placeholders
+  and expand through the blog's batched expansion — no
+  per-block queries. The blog render cache keeps its
+  (post id, updated_at) keying: the cached marked form
+  now may be a block render, and every save bumps
+  `updated_at`, so an edit can never be served stale.
+- **Editor.** One shared component (server-built
+  fieldsets + one partial + one admin.js module) on both
+  the page form and the post form: add via a type
+  picker, remove, up/down reorder (no drag — it does not
+  fit the existing admin JS without new dependencies),
+  per-type fields, product/category pickers as the
+  searchable combobox. The list round-trips as JSON in
+  the form's hidden `blocks` field; the server parses
+  and validates it whole — an unknown type, a missing
+  required field or a bad URL is the one `blocks` form
+  error, never a panic, never a silent drop.
+- **Validation limits (server-side).** At most 30 blocks
+  per item; at most 20 FAQ pairs per FAQ block; headline
+  120 chars; subtext/CTA text 300; rich-text and
+  image-text bodies 20,000; HTML 20,000; caption,
+  question and alt 200; FAQ answer 1,000; button labels
+  40. Block images must be existing upload paths
+  (`/static/images/uploads/…`) — no external image URLs.
+  Link and CTA URLs use the bodies' destination
+  allowlist (relative paths, http(s), mailto).
+- **Excerpts and RSS.** A builder post with no stored
+  excerpt derives one from its blocks' plain text —
+  hero words, rich-text and image-text Markdown, FAQ
+  pairs, CTA and caption words, in block order, through
+  the existing excerpt truncation. The HTML block
+  contributes nothing (its markup is not text), and
+  neither do product, category or spacer blocks. A
+  builder post with no text-bearing block derives no
+  excerpt: the feed and cards fall back exactly as they
+  do for an empty body. Raw block JSON and block-type
+  names never appear in an excerpt.
+
+Verification: `scripts/tests/test_page_builder.sh` with
+`test_landing_pages.sh`, `test_cms_blog.sh` and
+`test_mcp.sh` as regressions.

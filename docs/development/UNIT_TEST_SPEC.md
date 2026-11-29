@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 378 -->
+<!-- MAX_UT_ID: 390 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -161,6 +161,18 @@
 | UT-047 | models::order::tests::payment_labels_follow_the_parcel | payment_status_label | 変換 | delivered のみ「代引き（回収済み）」、cancelled は「代引き（対象外）」、他は「代引き（未収）」になること | Pass |
 | UT-048 | models::order::tests::placed_times_render_in_jst_regardless_of_process_timezone | placed_display / placed_long | 変換 | プロセスのタイムゾーンに依らず「2026/11/01 09:30」「2026年11月1日 09:30」と表示されること | Pass |
 | UT-049 | models::order::tests::placed_times_roll_over_the_date_line_in_jst | placed_display | 境界値 | 日付を跨ぐ時刻でも JST で「2026/11/02 01:00」と表示されること | Pass |
+
+### app / models::page_block
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-379 | models::page_block::tests::empty_and_blank_parse_to_no_blocks | models::page_block | 空入力の扱い | 空または空白のみの blocks 値は空リストにパースされること（ビルダーを使わない opt-out） | Pass |
+| UT-380 | models::page_block::tests::html_block_is_capped_but_not_inspected | models::page_block | HTML ブロックの規律 | 20,000 文字の上限を超える HTML は拒否され、上限以内で script マークアップを含む HTML は検査されずに検証を通ること（オーナーが指示した例外） | Pass |
+| UT-381 | models::page_block::tests::parse_rejects_garbage_and_unknown_types | models::page_block | 不正ペイロードの拒否 | JSON でない入力と未知のブロック種別はどちらも、フォーム向けメッセージでパースに失敗すること | Pass |
+| UT-382 | models::page_block::tests::plain_text_skips_markup_and_silent_blocks | models::page_block | 抜粋テキストの導出 | プレーンテキストは hero・リッチテキスト・FAQ・CTA の語を集め、HTML・商品・カテゴリ・スペーサーブロックを完全にスキップすること | Pass |
+| UT-383 | models::page_block::tests::storage_round_trips_through_parse | models::page_block | 保存形式の正規化 | パースしたリストを保存形式にシリアライズし、再度パースすると同一のリストに戻ること | Pass |
+| UT-384 | models::page_block::tests::validate_refuses_bad_urls_images_and_counts | models::page_block | フィールドルールの強制 | javascript: URL、外部画像パス、上限超過のリスト、上限超過の FAQ が、それぞれ名前付きエラーで拒否されること | Pass |
+| UT-385 | models::page_block::tests::validate_trims_and_fills_defaults | models::page_block | 正規化 | 検証が文字列をトリムし、スペーサーのスタイルと画像の配置のデフォルトを補完すること | Pass |
 
 ### app / models::payment
 
@@ -523,6 +535,16 @@
 | UT-207 | services::order_service::tests::unknown_slot_code_fails_on_the_slot_field | validate_delivery | 異常系 | 未知の時間帯コードは delivery_slot エラー1件になること | Pass |
 | UT-208 | services::order_service::tests::valid_guest_flow_passes | validate_delivery | 正常系 | 正しいゲスト情報はエラーがないこと | Pass |
 
+### app / services::page_block_service
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-386 | services::page_block_service::tests::faq_renders_pairs_as_details | services::page_block_service | FAQ の描画 | FAQ ブロックはペアを details/summary として描画し、回答の Markdown がレンダリングされること | Pass |
+| UT-387 | services::page_block_service::tests::hero_renders_headline_and_cta | services::page_block_service | Hero の描画 | hero ブロックが見出しと CTA リンクを描画すること | Pass |
+| UT-388 | services::page_block_service::tests::html_block_passes_through_verbatim | services::page_block_service | HTML ブロックの描画 | HTML ブロックのマークアップが一字一句そのまま描画結果に渡ること | Pass |
+| UT-389 | services::page_block_service::tests::product_block_emits_the_embed_placeholder | services::page_block_service | 商品ブロックの展開契約 | 商品ブロックが一括展開用のブログ埋め込みプレースホルダを出力すること | Pass |
+| UT-390 | services::page_block_service::tests::rich_text_uses_the_body_pipeline | services::page_block_service | リッチテキストの描画 | リッチテキストブロックが共通の Markdown 本文パイプラインを通して描画されること（強調が <strong> になる） | Pass |
+
 ### app / services::password
 
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
@@ -790,4 +812,5 @@
 | 2026-11-28 | 324 | 324 | 0 | 全件実施 |
 | 2026-11-28 | 329 | 329 | 0 | 全件実施 |
 | 2026-11-28 | 378 | 378 | 0 | 全件実施 |
+| 2026-11-29 | 390 | 390 | 0 | 全件実施 |
 <!-- EXECUTION:END -->

@@ -90,6 +90,12 @@ pub struct PostFormView {
     /// the edit form (see `form_ticket_service`); empty on
     /// the create form.
     pub form_ticket: String,
+    /// The shared block editor's data (CMS_SPEC §10);
+    /// the controllers fill it via the block editor's
+    /// builder.
+    pub block_editor: crate::views::admin::block_editor::BlockEditorData,
+    /// Blocks field error.
+    pub blocks_error: Option<String>,
     /// Slug field error.
     pub slug_error: Option<String>,
     /// Title field error.
@@ -156,6 +162,8 @@ impl PostFormView {
             status_error: None,
             published_error: None,
             cover_error: None,
+            block_editor: crate::views::admin::block_editor::BlockEditorData::empty(),
+            blocks_error: None,
         }
     }
 }

@@ -35,6 +35,7 @@ pub mod menu_service;
 pub mod notice_service;
 pub mod notification_template_service;
 pub mod order_service;
+pub mod page_block_service;
 pub mod password;
 pub mod payment_gateway;
 pub mod payment_service;

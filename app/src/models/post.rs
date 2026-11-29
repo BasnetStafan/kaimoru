@@ -89,6 +89,10 @@ pub struct Post {
     /// empty derives one from the body at render
     /// ([`Post::excerpt_or_derived`]).
     pub excerpt: String,
+    /// Page builder blocks (CMS_SPEC §10) as stored: a JSON
+    /// array in [`crate::models::page_block`]'s canonical
+    /// form; `[]` renders the body exactly as before.
+    pub blocks: String,
     /// Per-post meta description; empty falls back at render.
     pub meta_description: String,
     /// Cover image path (an uploaded image's served path),
@@ -150,7 +154,31 @@ impl Post {
         if !stored.is_empty() {
             return strip_shortcode_tokens(stored);
         }
+        // A builder post derives from its blocks' words:
+        // the text-bearing blocks speak in block order and
+        // markup (the HTML block above all) never leaks —
+        // [`super::page_block::plain_text`] carries no
+        // markup by construction.
+        if super::page_block::has_blocks(&self.blocks) {
+            let blocks = super::page_block::stored_blocks(&self.blocks);
+            let text = super::page_block::plain_text(&blocks);
+            if !text.trim().is_empty() {
+                return strip_shortcode_tokens(&truncate_excerpt(&collapse_whitespace(
+                    &strip_markdown(&text),
+                )));
+            }
+            // No text-bearing block: no derivation — the
+            // callers' own fallbacks (the shop default)
+            // apply, exactly as for an empty body.
+            return String::new();
+        }
         strip_shortcode_tokens(&derive_excerpt(&self.body_md, &self.format))
+    }
+
+    /// Whether this post carries builder blocks: when it
+    /// does, the blocks render instead of the body.
+    pub fn has_blocks(&self) -> bool {
+        super::page_block::has_blocks(&self.blocks)
     }
 
     /// The card-sized derivative of the cover image, when
@@ -213,6 +241,8 @@ pub struct NewPost<'a> {
     pub format: &'a str,
     /// Operator-written summary; may be empty.
     pub excerpt: &'a str,
+    /// Builder blocks, canonical storage form.
+    pub blocks: &'a str,
     /// Per-post meta description; may be empty.
     pub meta_description: &'a str,
     /// Cover image path, when set.
@@ -282,6 +312,9 @@ pub struct PostRevision {
     pub meta_description: String,
     /// Excerpt before the recording save.
     pub excerpt: String,
+    /// Builder blocks before the recording save, canonical
+    /// storage form.
+    pub blocks: String,
     /// The admin whose save or restore recorded this snapshot.
     pub edited_by: i64,
     /// When the snapshot was recorded.
@@ -459,6 +492,7 @@ mod tests {
             body_md: String::new(),
             format: "markdown".to_string(),
             excerpt: String::new(),
+            blocks: "[]".to_string(),
             meta_description: String::new(),
             cover_image_path: None,
             category_id: None,

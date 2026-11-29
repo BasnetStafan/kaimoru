@@ -94,6 +94,9 @@ pub struct ContentPageInput {
     /// Whether the sitemap may list the page (the form's
     /// checkbox).
     pub in_sitemap: bool,
+    /// Builder blocks as submitted: the editor's JSON
+    /// (CMS_SPEC §10); empty means no blocks.
+    pub blocks: String,
 }
 
 impl From<&ContentPage> for ContentPageInput {
@@ -108,6 +111,7 @@ impl From<&ContentPage> for ContentPageInput {
             status: page.status.clone(),
             layout: page.layout.clone(),
             in_sitemap: page.in_sitemap,
+            blocks: page.blocks.clone(),
         }
     }
 }
@@ -134,6 +138,9 @@ pub struct ValidatedPage {
     pub layout: String,
     /// Whether the sitemap may list the page.
     pub in_sitemap: bool,
+    /// Builder blocks in canonical storage form (the
+    /// normalised list re-serialised); `[]` = body only.
+    pub blocks: String,
 }
 
 /// Whether a slug satisfies the page rule: 3–60
@@ -164,6 +171,7 @@ pub fn validate_page(
     input: &ContentPageInput,
     creating: bool,
 ) -> Result<ValidatedPage, Vec<FieldError>> {
+    let mut validated_blocks = "[]".to_string();
     let mut page = ValidatedPage {
         slug: input.slug.trim().to_string(),
         title: input.title.trim().to_string(),
@@ -173,8 +181,23 @@ pub fn validate_page(
         status: input.status.trim().to_string(),
         layout: input.layout.trim().to_string(),
         in_sitemap: input.in_sitemap,
+        blocks: String::new(),
     };
     let mut errors = Vec::new();
+    // Builder blocks (CMS_SPEC §10): parsed and validated
+    // whole — any failure is the one `blocks` field error,
+    // and the stored form is the canonical re-serialisation
+    // of the normalised list.
+    match crate::models::page_block::parse_blocks(&input.blocks) {
+        Ok(list) => match crate::models::page_block::validate_blocks(&list) {
+            Ok(normalised) => {
+                validated_blocks = crate::models::page_block::to_storage(&normalised);
+            }
+            Err(message) => errors.push(FieldError::new("blocks", &message)),
+        },
+        Err(message) => errors.push(FieldError::new("blocks", &message)),
+    }
+    page.blocks = validated_blocks;
     if creating {
         if page.layout != "standard" && page.layout != "landing" {
             errors.push(FieldError::new("layout", "ページの種別が不正です。"));
@@ -298,6 +321,7 @@ pub async fn create_page(
             body_md: &page.body_md,
             format: &page.format,
             meta_description: &page.meta_description,
+            blocks: &page.blocks,
             status: &page.status,
             layout: &page.layout,
             in_sitemap: page.in_sitemap,
@@ -338,6 +362,7 @@ pub async fn update_page(
         && current.meta_description == page.meta_description
         && current.status == page.status
         && current.in_sitemap == page.in_sitemap
+        && current.blocks == page.blocks
     {
         return Ok(());
     }
@@ -365,6 +390,7 @@ pub async fn update_page(
         &page.status,
         page.in_sitemap,
         admin_id,
+        &page.blocks,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, action, "content_page", Some(id)).await?;
@@ -399,6 +425,7 @@ pub async fn restore_revision(
         && current.body_md == revision.body_md
         && current.format == revision.format
         && current.meta_description == revision.meta_description
+        && current.blocks == revision.blocks
     {
         return Ok(());
     }
@@ -415,6 +442,7 @@ pub async fn restore_revision(
         &status,
         current.in_sitemap,
         admin_id,
+        &revision.blocks,
     )
     .await?;
     audit_service::record(
@@ -482,6 +510,7 @@ mod tests {
             status: "draft".to_string(),
             layout: layout.to_string(),
             in_sitemap: false,
+            blocks: String::new(),
         }
     }
 

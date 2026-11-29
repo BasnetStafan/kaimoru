@@ -26,7 +26,7 @@ pub const MEDIUM_SUFFIX: &str = "_medium";
 /// URL prefix of the uploads directory: derivatives exist
 /// only for images under it. Anything else (seed art, hero
 /// images, external URLs) is served as it is.
-const UPLOADS_PREFIX: &str = "/static/images/uploads/";
+pub const UPLOADS_PREFIX: &str = "/static/images/uploads/";
 
 /// The placeholder served when a product has no image at
 /// all. Templates must never emit an empty `src`: an empty attribute resolves to the page

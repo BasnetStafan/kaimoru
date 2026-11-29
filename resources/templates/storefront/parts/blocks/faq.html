@@ -1,0 +1,9 @@
+{# Page builder FAQ block: native accordion, no script. #}
+<div class="pb-block pb-faq">
+    {% for item in items %}
+    <details class="pb-faq-item">
+        <summary>{{ item.question }}</summary>
+        <div class="pb-faq-answer post-body">{{ item.answer_html|safe }}</div>
+    </details>
+    {% endfor %}
+</div>

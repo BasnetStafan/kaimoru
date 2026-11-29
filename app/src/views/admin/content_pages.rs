@@ -99,6 +99,12 @@ pub struct ContentPageFormView {
     pub revisions_url: Option<String>,
     /// Delete form URL: existing draft custom pages only.
     pub delete_url: Option<String>,
+    /// The shared block editor's data (CMS_SPEC §10);
+    /// the controllers fill it via the block editor's
+    /// builder.
+    pub block_editor: crate::views::admin::block_editor::BlockEditorData,
+    /// Blocks field error.
+    pub blocks_error: Option<String>,
     /// Page-type field error (creation only).
     pub layout_error: Option<String>,
     /// Slug field error.
@@ -156,6 +162,8 @@ impl ContentPageFormView {
             revisions_url: chrome.revisions_url,
             delete_url: chrome.delete_url,
             form_ticket: String::new(),
+            block_editor: crate::views::admin::block_editor::BlockEditorData::empty(),
+            blocks_error: None,
             layout_error: None,
             slug_error: None,
             title_error: None,

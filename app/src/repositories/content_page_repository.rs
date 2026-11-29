@@ -14,7 +14,7 @@ pub const REVISION_CAP: i64 = 50;
 
 /// The page column set, bound once so every read agrees about
 /// the shape.
-const PAGE_COLUMNS: &str = "id, slug, kind, title, body_md, format, meta_description, status, \
+const PAGE_COLUMNS: &str = "id, slug, kind, title, body_md, format, meta_description, blocks, status, \
     layout, in_sitemap, created_at, updated_at";
 
 /// Returns pages for the admin list, system pages first
@@ -207,8 +207,8 @@ pub async fn insert(
 ) -> Result<i64, AppError> {
     let row: (i64,) = sqlx::query_as(
         "INSERT INTO content_pages \
-         (slug, kind, title, body_md, format, meta_description, status, layout, in_sitemap) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+         (slug, kind, title, body_md, format, meta_description, blocks, status, layout, in_sitemap) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
     )
     .bind(page.slug)
     .bind(page.kind)
@@ -216,6 +216,7 @@ pub async fn insert(
     .bind(page.body_md)
     .bind(page.format)
     .bind(page.meta_description)
+    .bind(page.blocks)
     .bind(page.status)
     .bind(page.layout)
     .bind(page.in_sitemap)
@@ -259,11 +260,12 @@ pub async fn update(
     status: &str,
     in_sitemap: bool,
     admin_id: i64,
+    blocks: &str,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE content_pages SET title = $1, body_md = $2, format = $3, \
                 meta_description = $4, status = $5, updated_at = now(), updated_by = $7, \
-                in_sitemap = $8 \
+                in_sitemap = $8, blocks = $9 \
          WHERE id = $6",
     )
     .bind(title)
@@ -274,6 +276,7 @@ pub async fn update(
     .bind(id)
     .bind(admin_id)
     .bind(in_sitemap)
+    .bind(blocks)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("update content page", e))?;
@@ -306,14 +309,15 @@ pub async fn insert_revision(
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO content_revisions \
-         (page_id, title, body_md, format, meta_description, edited_by) \
-         VALUES ($1, $2, $3, $4, $5, $6)",
+         (page_id, title, body_md, format, meta_description, blocks, edited_by) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(page.id)
     .bind(&page.title)
     .bind(&page.body_md)
     .bind(&page.format)
     .bind(&page.meta_description)
+    .bind(&page.blocks)
     .bind(edited_by)
     .execute(&mut **tx)
     .await
@@ -348,8 +352,8 @@ pub async fn list_revisions(
     page_id: i64,
 ) -> Result<Vec<ContentRevisionSummary>, AppError> {
     sqlx::query_as::<_, ContentRevisionSummary>(
-        "SELECT r.id, r.page_id, r.title, r.body_md, r.format, r.meta_description, r.edited_by, \
-                r.created_at, a.display_name AS editor_name \
+        "SELECT r.id, r.page_id, r.title, r.body_md, r.format, r.meta_description, r.blocks, \
+                r.edited_by, r.created_at, a.display_name AS editor_name \
          FROM content_revisions r JOIN admins a ON a.id = r.edited_by \
          WHERE r.page_id = $1 ORDER BY r.id DESC",
     )
@@ -368,7 +372,8 @@ pub async fn find_revision(
     revision_id: i64,
 ) -> Result<Option<ContentRevision>, AppError> {
     sqlx::query_as::<_, ContentRevision>(
-        "SELECT id, page_id, title, body_md, format, meta_description, edited_by, created_at \
+        "SELECT id, page_id, title, body_md, format, meta_description, blocks, edited_by, \
+                created_at \
          FROM content_revisions WHERE page_id = $1 AND id = $2",
     )
     .bind(page_id)
@@ -385,7 +390,8 @@ pub async fn find_revision_tx(
     revision_id: i64,
 ) -> Result<Option<ContentRevision>, AppError> {
     sqlx::query_as::<_, ContentRevision>(
-        "SELECT id, page_id, title, body_md, format, meta_description, edited_by, created_at \
+        "SELECT id, page_id, title, body_md, format, meta_description, blocks, edited_by, \
+                created_at \
          FROM content_revisions WHERE page_id = $1 AND id = $2",
     )
     .bind(page_id)

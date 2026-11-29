@@ -202,6 +202,7 @@ async fn parse_form(mut multipart: Multipart) -> Result<ParsedForm, Box<Response
                     "category_id" => input.category_id = value,
                     "status" => input.status = value,
                     "published_at" => input.published_at = value,
+                    "blocks" => input.blocks = value,
                     "clear_cover" => {
                         if value == "1" && matches!(cover, CoverAction::Keep) {
                             cover = CoverAction::Clear;
@@ -298,7 +299,7 @@ pub async fn new_post(
     session: Session,
 ) -> Response {
     let options = category_options(&pool, "").await;
-    let view = PostFormView::new(
+    let mut view = PostFormView::new(
         layout_for(&pool, &admin, &session).await,
         PostFormChrome {
             heading: "記事の登録".to_string(),
@@ -310,7 +311,25 @@ pub async fn new_post(
         },
         PostInput::default(),
     );
+    view.block_editor = block_editor_data(&pool, "").await;
     render(view)
+}
+
+/// Loads the shared block editor's data for one form
+/// (CMS_SPEC §10): the picker catalogues plus the item's
+/// current blocks JSON. A catalogue read failure degrades
+/// to empty pickers, never a failed form.
+async fn block_editor_data(
+    pool: &PgPool,
+    blocks_json: &str,
+) -> crate::views::admin::block_editor::BlockEditorData {
+    let products = crate::repositories::home_content_repository::list_product_options(pool)
+        .await
+        .unwrap_or_default();
+    let categories = crate::repositories::category_repository::list_all(pool)
+        .await
+        .unwrap_or_default();
+    crate::views::admin::block_editor::build(blocks_json, &products, &categories)
 }
 
 /// POST /admin/posts: create a post.
@@ -448,6 +467,10 @@ pub struct PreviewForm {
     /// The cover path the form carries, when one is set.
     #[serde(default)]
     cover_image_path: String,
+    /// Builder blocks JSON from the editor's hidden field:
+    /// a preview with valid blocks renders them.
+    #[serde(default)]
+    blocks: String,
 }
 
 /// The format of a form that carries none: Markdown.
@@ -465,16 +488,26 @@ pub async fn preview(
     Form(form): Form<PreviewForm>,
 ) -> Response {
     let header = crate::controllers::storefront::header_for(&pool, &session, false).await;
-    let rendered = if form.format == "html" {
-        crate::util::html_sanitize::sanitize_html(&form.body_md)
+    // Builder blocks, when the editor carries valid ones,
+    // preview as the blocks — the published render.
+    let preview_blocks = crate::models::page_block::parse_blocks(&form.blocks)
+        .ok()
+        .and_then(|list| crate::models::page_block::validate_blocks(&list).ok())
+        .filter(|list| !list.is_empty());
+    let body_html = if let Some(blocks) = preview_blocks {
+        crate::services::page_block_service::render(&pool, &blocks).await
     } else {
-        crate::util::markdown::render_markdown(&form.body_md)
+        let rendered = if form.format == "html" {
+            crate::util::html_sanitize::sanitize_html(&form.body_md)
+        } else {
+            crate::util::markdown::render_markdown(&form.body_md)
+        };
+        // The preview is the real render: embed shortcodes in
+        // the unsaved body expand to their cards, exactly as
+        // the published page will show them.
+        let marked = crate::util::shortcode::mark_embeds(&rendered);
+        crate::services::blog_service::expand_embeds(&pool, &marked).await
     };
-    // The preview is the real render: embed shortcodes in
-    // the unsaved body expand to their cards, exactly as
-    // the published page will show them.
-    let marked = crate::util::shortcode::mark_embeds(&rendered);
-    let body_html = crate::services::blog_service::expand_embeds(&pool, &marked).await;
     let cover = {
         let path = form.cover_image_path.trim();
         if path.is_empty() {
@@ -614,6 +647,8 @@ async fn form_view_for(
         post.updated_at.timestamp_micros(),
     )
     .await;
+    let blocks_json = view.values.blocks.clone();
+    view.block_editor = block_editor_data(pool, &blocks_json).await;
     view
 }
 
@@ -654,6 +689,11 @@ async fn form_with_errors(
             )
         }
     };
+    if id.is_none() {
+        let blocks_json = view.values.blocks.clone();
+        view.block_editor = block_editor_data(pool, &blocks_json).await;
+    }
+    view.blocks_error = field_error(errors, "blocks");
     view.slug_error = field_error(errors, "slug");
     view.title_error = field_error(errors, "title");
     view.body_error = field_error(errors, "body_md");

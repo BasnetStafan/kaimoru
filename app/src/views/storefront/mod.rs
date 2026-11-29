@@ -4,6 +4,7 @@
 pub mod addresses;
 pub mod agent;
 pub mod agent_settlement;
+pub mod blocks;
 pub mod blog;
 pub mod blog_embed;
 pub mod cart;

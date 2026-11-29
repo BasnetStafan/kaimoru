@@ -97,6 +97,10 @@ pub struct ContentPageForm {
     /// form's checkbox is on, absent when it is off.
     #[serde(default)]
     in_sitemap: Option<String>,
+    /// Builder blocks JSON from the editor's hidden field
+    /// (CMS_SPEC §10).
+    #[serde(default)]
+    blocks: String,
     /// The one-time form ticket minted when this form was
     /// rendered (see `form_ticket_service`); empty when a
     /// client posts without rendering the form, which the
@@ -118,6 +122,7 @@ impl From<ContentPageForm> for ContentPageInput {
             status: form.status,
             layout: form.layout,
             in_sitemap: form.in_sitemap.is_some(),
+            blocks: form.blocks,
         }
     }
 }
@@ -137,6 +142,11 @@ pub struct PreviewForm {
     /// as publishing will serve it.
     #[serde(default)]
     layout: String,
+    /// Builder blocks JSON from the editor's hidden field:
+    /// a preview with valid blocks renders them, exactly
+    /// as publishing will serve them.
+    #[serde(default)]
+    blocks: String,
 }
 
 /// The pages list's query: the hub tab's type filter.
@@ -244,7 +254,7 @@ pub async fn new_page(
         format: "markdown".to_string(),
         ..ContentPageInput::default()
     };
-    let view = ContentPageFormView::new(
+    let mut view = ContentPageFormView::new(
         layout_for(&pool, &admin, &session).await,
         ContentFormChrome {
             heading: if landing {
@@ -261,6 +271,7 @@ pub async fn new_page(
         },
         values,
     );
+    view.block_editor = block_editor_data(&pool, "").await;
     render(view)
 }
 
@@ -379,6 +390,34 @@ pub async fn preview(
     // The preview renders exactly what publishing would serve:
     // an HTML body goes through the same sanitiser the save
     // path applies, so the two can never diverge.
+    // Builder blocks, when the editor carries valid ones,
+    // preview as the blocks — the published render.
+    let preview_blocks = crate::models::page_block::parse_blocks(&form.blocks)
+        .ok()
+        .and_then(|list| crate::models::page_block::validate_blocks(&list).ok())
+        .filter(|list| !list.is_empty());
+    if let Some(blocks) = preview_blocks {
+        let body_html = crate::services::page_block_service::render(&pool, &blocks).await;
+        let mut response = if form.layout == "landing" {
+            crate::controllers::storefront::render(LandingView {
+                meta_description: header.shop.meta_description().to_string(),
+                header,
+                title: form.title.clone(),
+                body_html,
+            })
+        } else {
+            crate::controllers::storefront::render(ContentView {
+                header,
+                title: form.title.clone(),
+                body_html,
+                updated_label: None,
+            })
+        };
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return response;
+    }
     let rendered = if form.format == "html" {
         crate::util::html_sanitize::sanitize_html(&form.body_md)
     } else {
@@ -542,7 +581,26 @@ async fn form_view_for(
         page.updated_at.timestamp_micros(),
     )
     .await;
+    let blocks_json = view.values.blocks.clone();
+    view.block_editor = block_editor_data(pool, &blocks_json).await;
     view
+}
+
+/// Loads the shared block editor's data for one form
+/// (CMS_SPEC §10): the picker catalogues plus the item's
+/// current blocks JSON. A catalogue read failure degrades
+/// to empty pickers, never a failed form.
+async fn block_editor_data(
+    pool: &PgPool,
+    blocks_json: &str,
+) -> crate::views::admin::block_editor::BlockEditorData {
+    let products = crate::repositories::home_content_repository::list_product_options(pool)
+        .await
+        .unwrap_or_default();
+    let categories = crate::repositories::category_repository::list_all(pool)
+        .await
+        .unwrap_or_default();
+    crate::views::admin::block_editor::build(blocks_json, &products, &categories)
 }
 
 /// Renders the editor again with per-field errors: for a
@@ -583,6 +641,11 @@ async fn form_with_errors(
             )
         }
     };
+    if id.is_none() {
+        let blocks_json = view.values.blocks.clone();
+        view.block_editor = block_editor_data(pool, &blocks_json).await;
+    }
+    view.blocks_error = field_error(errors, "blocks");
     view.layout_error = field_error(errors, "layout");
     view.slug_error = field_error(errors, "slug");
     view.title_error = field_error(errors, "title");

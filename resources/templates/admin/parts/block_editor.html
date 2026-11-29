@@ -1,0 +1,19 @@
+{# Shared block editor (CMS_SPEC §10): one component for the content-page
+   and blog-post forms. The server renders the current blocks' fieldsets;
+   the editor script in admin.js clones the hidden templates, reorders and
+   serialises the list into the hidden blocks field on every change. #}
+<div class="pb-editor" data-pb-editor>
+    <div class="pb-editor-list" data-pb-list>{{ block_editor.editor_html|safe }}</div>
+    <div class="pb-editor-add">
+        <label>ブロックを追加
+            <select data-pb-type>
+                {% for option in block_editor.type_options %}<option value="{{ option.key }}">{{ option.label }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="button" class="secondary-button" data-pb-add>追加</button>
+    </div>
+    <div class="pb-editor-templates" hidden>{{ block_editor.templates_html|safe }}</div>
+    <input type="hidden" name="blocks" data-pb-json value="{{ block_editor.blocks_json }}">
+    {% if let Some(message) = blocks_error %}<span class="field-error pb-blocks-error">{{ message }}</span>{% endif %}
+    <span class="admin-field-help">ブロックがある場合は、本文の代わりにブロックが表示されます。ブロックをすべて削除すると本文が表示されます。</span>
+</div>

@@ -1,0 +1,8 @@
+{# Page builder image+text block: two columns, image side selectable. #}
+<section class="pb-block pb-image-text{% if image_right %} pb-image-right{% endif %}">
+    <div class="pb-image-text-media"><img src="{{ image_path }}" alt="{{ headline }}" loading="lazy" decoding="async"></div>
+    <div class="pb-image-text-body">
+        {% if !headline.is_empty() %}<h2>{{ headline }}</h2>{% endif %}
+        <div class="post-body">{{ body_html|safe }}</div>
+    </div>
+</section>
