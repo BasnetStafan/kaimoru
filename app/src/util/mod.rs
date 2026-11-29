@@ -12,6 +12,7 @@
 
 pub mod asset_fingerprint;
 pub mod csv_transfer;
+pub mod custom_css;
 pub mod hmac_util;
 pub mod html_sanitize;
 pub mod image_paths;

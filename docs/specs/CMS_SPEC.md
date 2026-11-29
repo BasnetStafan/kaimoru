@@ -365,14 +365,80 @@ owner's explicit direction (D5 reversed — see below).
 - **Editor.** One shared component (server-built
   fieldsets + one partial + one admin.js module) on both
   the page form and the post form: add via a type
-  picker, remove, up/down reorder (no drag — it does not
-  fit the existing admin JS without new dependencies),
-  per-type fields, product/category pickers as the
-  searchable combobox. The list round-trips as JSON in
-  the form's hidden `blocks` field; the server parses
-  and validates it whole — an unknown type, a missing
-  required field or a bad URL is the one `blocks` form
-  error, never a panic, never a silent drop.
+  picker, remove, up/down reorder, per-type fields,
+  product/category pickers as the searchable combobox.
+  The list round-trips as JSON in the form's hidden
+  `blocks` field; the server parses and validates it
+  whole — an unknown type, a missing required field or
+  a bad URL is the one `blocks` form error, never a
+  panic, never a silent drop.
+- **Hidden blocks.** Any block may carry
+  `"hidden": true` in its JSON (absent means visible;
+  the canonical storage form writes no key for a visible
+  block, so lists stored before the flag existed keep
+  their exact shape). A hidden block stays in the stored
+  list, in revisions and in the editor — where its card
+  is dimmed and badged 非表示 — and is skipped by every
+  public render (storefront pages, the blog, the render
+  cache) and by excerpt/RSS derivation: its words are
+  not public, so they never reach a text surface.
+  Validation accepts the flag on every type and passes
+  it through normalisation unchanged.
+- **Visual editor (added 2026-11-29, the owner's
+  Shopify-style direction — the flat block model above
+  is unchanged).** The shared editor is a two-pane
+  workspace on both forms: the block list and settings
+  on the left, a live preview on the right (stacked
+  below on narrow windows). The preview is fed with the
+  UNSAVED form state: the editor script posts the form's
+  current values (debounced) to the form's existing
+  preview endpoint — the same AREA_CONTENT guard, the
+  same CSRF discipline, nothing persisted — and shows
+  the answer in an iframe via `srcdoc`, so the site's
+  CSP is untouched (`frame-ancestors 'none'` and
+  `X-Frame-Options: DENY` keep their full force on every
+  real page; a srcdoc document has no response of its
+  own to frame). Preview rendering wraps every block in
+  an element carrying its list index and shows hidden
+  blocks dimmed with a 非表示 badge; the wrappers and
+  their styles exist only in preview output — the
+  storefront render never emits them. Clicking a block
+  on either side selects it on both (the srcdoc document
+  shares the admin page's origin, so the editor script
+  wires the wrappers directly). An invalid payload
+  answers the preview with an inline error note, never
+  a 500 and never the body in place of the blocks.
+  Reorder is drag-and-drop by a handle (vanilla HTML5
+  drag events, no new dependency) with the up/down
+  buttons kept as the fallback; each block also carries
+  a duplicate button and the hidden toggle. The add
+  picker is a grid of type cards — Japanese name plus a
+  one-line description per type, the HTML card carrying
+  its as-is warning in its description.
+- **Shopify-style rail (refinement, added 2026-11-29).**
+  The editor's left pane is a rail in the theme editor's
+  shape (~300–340px). Its default view is a list of
+  compact rows — one per block: a drag handle, the type
+  name, a one-line content hint (the block's own words —
+  the hero's headline, the FAQ's pair count, the picked
+  product's name), the 非表示 badge when hidden, and a
+  drill-in affordance. Clicking a row (or a block in the
+  preview) drills in: the rail shows that one block's
+  settings — a back header with the type name, all its
+  fields, then its actions (move up/down, duplicate,
+  hide/show, delete). Adding goes through a ブロックを
+  追加 button at the list's foot, which opens the type
+  picker inside the rail and lands in the new block's
+  drill-in. View switching is show/hide over the same
+  server-rendered fieldsets — nothing is re-rendered, so
+  an edit cannot be lost by switching views, and the
+  data path (the hidden `blocks` JSON, the preview
+  endpoint, validation) is unchanged. The preview pane
+  carries a slim toolbar with a desktop/mobile toggle:
+  mobile constrains the preview frame to a ~390px phone
+  width, centred on a subtle backdrop — an editor-side
+  width only; the preview content and endpoints are the
+  same. Hovering a block in the preview outlines it.
 - **Validation limits (server-side).** At most 30 blocks
   per item; at most 20 FAQ pairs per FAQ block; headline
   120 chars; subtext/CTA text 300; rich-text and
@@ -393,6 +459,220 @@ owner's explicit direction (D5 reversed — see below).
   excerpt: the feed and cards fall back exactly as they
   do for an empty body. Raw block JSON and block-type
   names never appear in an excerpt.
+
+- **Block stylesheet.** The block types' styles live
+  in their own static file (resources/static/css/
+  blocks.css) — one shared file for every
+  builder-rendered page — linked only by responses
+  that render blocks: the content-page, landing-page
+  and blog-post views carry the decision, set from
+  whether the item renders its block list (the admin
+  previews set it the same way, from the preview
+  resolver), and their templates emit the link from
+  the head block. Pages and posts without blocks
+  never load it. There is no block JavaScript file:
+  no block type needs client JS (the FAQ is native
+  details/summary; product blocks ride the existing
+  htmx/app.js).
+
+- **Editor closeness pack (added 2026-11-29).** Five
+  additions bring the editor close to the theme
+  editor's functionality; nested blocks, reusable
+  templates and global theme settings stay out of
+  scope by decision.
+  - **Undo/redo.** The editor keeps a history of
+    whole-list snapshots (the hidden field's JSON),
+    capped at 50: structural actions (add, remove,
+    duplicate, reorder, visibility/design changes) push
+    at once, typing pushes after ~800ms idle. Undo
+    rebuilds the fieldsets from the snapshot through
+    the same templates the add flow clones (comboboxes
+    and repeating-item editors re-wired), then
+    re-serialises — a restored state is exactly what
+    the form would submit, and save still validates
+    server-side, so undo can never resurrect an invalid
+    list. Header buttons plus Ctrl+Z / Ctrl+Shift+Z /
+    Ctrl+Y inside the workspace; scope is the block
+    list only, not the form's title/slug fields.
+  - **Per-block design settings.** Every block may
+    carry a `design` object: `bg` (`none` | `muted` |
+    `accent` — the site's own section tints), `pad_top`
+    / `pad_bottom` (`none` | `small` | `medium` |
+    `large` — a fixed scale), `width` (`contained` |
+    `full`). All serde-defaulted and omitted when
+    all-default, so an untouched block's stored JSON is
+    byte-identical to before. The drill-in carries a
+    デザイン group with the four selects. Rendering
+    wraps the block in a `pb-design` element carrying
+    the preset classes (the block stylesheet maps them;
+    full width breaks the content container with the
+    100vw technique); an all-default block renders bare,
+    so existing pages' HTML is unchanged. Unknown enum
+    values fail at parse — one form error, as with any
+    invalid payload.
+  - **Device-specific visibility.** The `hidden`
+    boolean is a `visibility` field: `all` (default) |
+    `none` | `desktop` (PCのみ) | `mobile` (モバイル
+    のみ). Back-compat is mandatory: stored `hidden:
+    true` parses as `none` (migrated on read in
+    `parse_blocks`) and the `hidden` key is never
+    written again. `none` is skipped entirely;
+    `desktop`/`mobile` render wrapped with a
+    `pb-vis-*` class the block stylesheet hides past
+    the site's 640px breakpoint. The drill-in's 表示
+    control is a four-way select; the rail badge shows
+    非表示 / PCのみ / モバイルのみ. The preview marks
+    blocks that mismatch the current preview device
+    dimmed with a badge — preview-only marking; the
+    storefront never carries it.
+  - **Four more block types (14 total).** `slideshow`
+    （スライドショー): 2–6 uploaded images, a CSS
+    scroll-snap carousel (no JS, no autoplay), an
+    optional caption per slide. `featured_product`
+    （おすすめ商品）: one product at feature size —
+    medium image, name, price, description (the
+    product's own `description` when it carries one,
+    else the block's optional manual text), and the
+    product embed's exact purchasability outcomes.
+    `columns` （カラム): 2–4 repeating items (title,
+    Markdown text, optional image, optional link),
+    edited with the FAQ pairs' repeating pattern — the
+    multicolumn shape without nested blocks.
+    `category_list` （カテゴリ一覧）: 1–8 picked
+    categories (duplicates refused) as cards — name
+    plus a representative image (the category's first
+    public product's thumbnail) when one exists, else
+    name-only — linking to the category page. The two
+    catalogue-backed types emit index markers the
+    render expands through the same batch loaders as
+    the blog embeds (no N+1); missing or non-public
+    targets render nothing. All four honour design
+    settings and visibility.
+  - **Editor header + full-screen mode.** The
+    workspace gains a slim header: the item context
+    (the form's heading plus its title, kept in sync
+    with the title field), undo/redo, the device
+    toggle (moved here from the preview toolbar — one
+    instance), a 全画面 toggle and a 保存 button that
+    submits the same form under the same in-flight
+    disabling. Full-screen is an editor-side overlay
+    class filling the viewport; exiting (button or
+    Esc) loses nothing, and the rest of the form stays
+    outside the workspace.
+  - **Per-item custom CSS.** Both forms carry a
+    カスタムCSS field (`custom_css` column on
+    `content_pages` and `posts`, migration 53),
+    snapshotted in both revision tables and restored
+    on revision restore, exactly like blocks. It
+    applies to that page/post only, is stored as
+    written (trusted operator input behind
+    AREA_CONTENT, like the HTML block) with one cap —
+    20,000 chars, over is a form error — and one
+    render-time rule: any `</style` sequence is
+    neutralised (the `<\/style` escape) so the CSS
+    can never break out of its `<style>` element; no
+    other sanitisation. Emission is exhaustive and
+    exclusive: when non-empty, exactly the standard
+    page, the landing page, the blog post page and
+    both admin previews emit one `<style>` element in
+    the head; empty emits nothing, and no other page
+    ever emits an item's CSS. The CSP is unchanged
+    (`style-src 'self' 'unsafe-inline'` already permits
+    the inline element and blocks external references
+    from it). There is no global/site-wide CSS editor.
+  - **Groups — nested blocks, one level (final parity
+    stage).** A fifteenth block type, `group`
+    （グループ）, is a container whose only content is
+    child blocks: any of the other fourteen types,
+    never another group (containers never nest). The
+    children live in an optional `children` array on
+    the group variant only; any other variant carrying
+    a `children` key is refused at parse as the one
+    blocks form error, fail-closed like every other
+    shape violation. Caps: at most 10 children per
+    group, at most 30 top-level blocks (unchanged),
+    and at most 60 blocks in total counting children.
+    Children carry their own design settings and
+    visibility exactly like top-level blocks. Rendering
+    recurses through the same partials and expansion
+    pipeline — catalogue markers inside a group carry
+    index paths (`0.0`, `1.2`) and expand through the
+    same batch loaders (no N+1, no per-child queries)
+    — and the group's own design wraps the whole
+    group. Excerpt/RSS text derivation recurses into
+    children in order; revisions and undo snapshots
+    are the same whole-list JSON, so nesting snapshots
+    and restores with everything else. The editor's
+    rail shows a group's children as indented rows
+    under it (the group row's hint is its child count);
+    navigation is list → group → child with a back
+    button at each level (a child's back returns to
+    its group's drill-in). Drag-and-drop reorders
+    within one level only; moving a leaf between
+    levels is an explicit 移動先 select in its drill-in
+    （トップレベル / each group). Preview wrappers
+    address children by index path, and a preview
+    click on a child drills the rail to that child
+    through its group. Flat lists from before groups
+    load and store byte-identically.
+  - **Reusable templates (pages only).** A
+    `page_templates` table (migration 54) holds named
+    block lists edited with the same shared visual
+    editor under the content hub
+    (`/admin/content/templates`, AREA_CONTENT); the
+    template preview renders the blocks in the
+    standard page chrome under the template's name.
+    Templates have no draft state of their own. The
+    content-page form's テンプレート select assigns one
+    (`content_pages.template_id`, nullable): while
+    assigned, the storefront renders the TEMPLATE's
+    blocks as a live reference — editing the template
+    changes every assigned page — while the page's own
+    blocks stay stored, unused, and its editor section
+    is replaced by a notice with テンプレートを編集 /
+    テンプレートを解除 actions (unassigning is an
+    ordinary save that restores the page's own blocks
+    exactly). Page revisions snapshot `template_id`
+    alongside blocks and custom CSS; restore restores
+    all three. Deleting a template that pages still
+    use is refused with the usage count; unused
+    templates delete normally. Blog posts never carry
+    templates. The MCP pages resource and the sitemap
+    serve body/slug data and are unaffected — only the
+    rendered page resolves through a template.
+  - **Theme settings.** Four knobs on the
+    `shop_settings` row (migration 55), edited on
+    their own テーマ設定 page under the settings area
+    (AREA_SETTINGS, the shop settings pages' ticket
+    discipline), and linked from the Pages hub and
+    the block-editor header: `theme_accent` (a
+    `#RRGGBB` colour, validated strictly, empty =
+    default), `theme_font` (`noto` / `serif` /
+    `rounded` — curated system font stacks only, no
+    webfont downloads), `theme_button_radius`
+    (`square` / `rounded` / `pill` → 0 / 10 / 999 px)
+    and `theme_content_width` (`narrow` / `standard`
+    / `wide` → 960 / 1200 / 1360 px). When any knob
+    leaves its default, the storefront base layout
+    emits ONE `<style>` element in the head overriding
+    the design-token variables (`--accent` and its
+    derived tints via `color-mix`, `--font-body`,
+    `--btn-radius`, `--wrap`); the emitted CSS is
+    built only from the validated values and the
+    closed enum mappings, never from raw input. At
+    defaults nothing is emitted and the storefront
+    looks exactly as before. Admin pages are never
+    themed. The CSP is unchanged.
+  - **Editor chrome (Polaris restyle).** Only the
+    block-editor workspace is restyled toward
+    Shopify's editor: a light-grey stage (#f6f6f7)
+    behind the preview, a white rail with hairline
+    borders, compact 13px UI text inside the
+    workspace, a segmented device toggle and quiet
+    grey buttons in the editor header. The rest of
+    the admin keeps its existing design language,
+    and every editor behaviour and selector is
+    unchanged.
 
 Verification: `scripts/tests/test_page_builder.sh` with
 `test_landing_pages.sh`, `test_cms_blog.sh` and

@@ -170,3 +170,50 @@ impl ShopSettingsView {
         }
     }
 }
+
+/// The theme settings page (CMS_SPEC §10): the four
+/// storefront appearance knobs on their own page under
+/// the settings area, following the shop settings page's
+/// ticket discipline (the same shared scope — any
+/// settings save stales the others' tickets).
+#[derive(Template)]
+#[template(path = "admin/pages/settings/theme.html")]
+pub struct ThemeSettingsView {
+    /// The one-time form ticket minted for this render.
+    pub form_ticket: String,
+    /// Sidebar layout state.
+    pub layout: AdminLayout,
+    /// Active navigation key: highlights テーマ設定.
+    pub nav: &'static str,
+    /// The form values: the stored knobs, or the
+    /// submitted ones when validation failed.
+    pub values: crate::services::admin::shop_settings_service::ThemeSettingsInput,
+    /// Accent field error.
+    pub accent_error: Option<String>,
+    /// Font field error.
+    pub font_error: Option<String>,
+    /// Button radius field error.
+    pub radius_error: Option<String>,
+    /// Content width field error.
+    pub width_error: Option<String>,
+}
+
+impl ThemeSettingsView {
+    /// Builds the page around one set of values, with no
+    /// field errors.
+    pub fn new(
+        layout: AdminLayout,
+        values: crate::services::admin::shop_settings_service::ThemeSettingsInput,
+    ) -> Self {
+        Self {
+            form_ticket: String::new(),
+            layout,
+            nav: "theme_settings",
+            values,
+            accent_error: None,
+            font_error: None,
+            radius_error: None,
+            width_error: None,
+        }
+    }
+}

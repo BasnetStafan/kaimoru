@@ -85,6 +85,9 @@ pub struct PostInput {
     /// Builder blocks as submitted: the editor's JSON
     /// (CMS_SPEC §10); empty means no blocks.
     pub blocks: String,
+    /// Per-item custom CSS as typed (CMS_SPEC §10);
+    /// stored as written, capped at validation.
+    pub custom_css: String,
 }
 
 impl From<&Post> for PostInput {
@@ -107,6 +110,7 @@ impl From<&Post> for PostInput {
             status: post.status.clone(),
             published_at: published_at_input(post.published_at),
             blocks: post.blocks.clone(),
+            custom_css: post.custom_css.clone(),
         }
     }
 }
@@ -140,6 +144,8 @@ pub struct ValidatedPost {
     /// Builder blocks in canonical storage form; `[]` =
     /// body only.
     pub blocks: String,
+    /// Per-item custom CSS, as written.
+    pub custom_css: String,
 }
 
 /// Whether a slug satisfies the post rule: 3–60 characters
@@ -243,6 +249,7 @@ pub fn validate_post(input: &PostInput, creating: bool) -> Result<ValidatedPost,
         status: input.status.trim().to_string(),
         published_at: None,
         blocks: String::new(),
+        custom_css: input.custom_css.clone(),
     };
     let mut errors = Vec::new();
     let mut validated_blocks = "[]".to_string();
@@ -260,6 +267,14 @@ pub fn validate_post(input: &PostInput, creating: bool) -> Result<ValidatedPost,
         Err(message) => errors.push(FieldError::new("blocks", &message)),
     }
     post.blocks = validated_blocks;
+    // Custom CSS (CMS_SPEC §10): trusted operator text,
+    // stored as written — the one rule is its size.
+    if post.custom_css.chars().count() > crate::util::custom_css::CUSTOM_CSS_MAX_CHARS {
+        errors.push(FieldError::new(
+            "custom_css",
+            "カスタムCSSは20,000文字以内で入力してください。",
+        ));
+    }
     if creating {
         if !is_valid_post_slug(&post.slug) {
             errors.push(FieldError::new(
@@ -451,6 +466,7 @@ pub async fn create_post(
             format: &post.format,
             excerpt: &post.excerpt,
             blocks: &post.blocks,
+            custom_css: &post.custom_css,
             meta_description: &post.meta_description,
             cover_image_path: post.cover_image_path.as_deref(),
             category_id: post.category_id,
@@ -500,6 +516,7 @@ pub async fn update_post(
         && current.status == post.status
         && current.published_at == published_at
         && current.blocks == post.blocks
+        && current.custom_css == post.custom_css
     {
         return Ok(());
     }
@@ -521,6 +538,7 @@ pub async fn update_post(
         &post.status,
         published_at,
         &post.blocks,
+        &post.custom_css,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, "post.update", "post", Some(id)).await?;
@@ -558,6 +576,7 @@ pub async fn restore_revision(
         && current.meta_description == revision.meta_description
         && current.excerpt == revision.excerpt
         && current.blocks == revision.blocks
+        && current.custom_css == revision.custom_css
     {
         return Ok(());
     }
@@ -572,6 +591,7 @@ pub async fn restore_revision(
         &revision.excerpt,
         &revision.meta_description,
         &revision.blocks,
+        &revision.custom_css,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, "post.restore", "post", Some(id)).await?;

@@ -66,6 +66,16 @@ pub struct PagesHubView {
     pub landing_count: i64,
     /// Number of standard pages (system + custom).
     pub standard_count: i64,
+    /// Number of reusable page templates.
+    pub template_count: i64,
+}
+
+/// One option of the page form's template select.
+pub struct TemplateOption {
+    /// The template's ID (the select's value).
+    pub id: i64,
+    /// The template's name.
+    pub name: String,
 }
 
 /// The page editor, for both creation and editing.
@@ -105,6 +115,22 @@ pub struct ContentPageFormView {
     pub block_editor: crate::views::admin::block_editor::BlockEditorData,
     /// Blocks field error.
     pub blocks_error: Option<String>,
+    /// The template select's options (every template);
+    /// the controllers fill it via the template service.
+    pub template_options: Vec<TemplateOption>,
+    /// The assigned template's name when the form's
+    /// values carry an assignment — the block section
+    /// then shows the in-use notice instead of the
+    /// editor. Empty when no template is assigned.
+    pub assigned_template_name: String,
+    /// The assigned template's editor URL (the notice's
+    /// テンプレートを編集 link). Empty together with
+    /// [`Self::assigned_template_name`].
+    pub assigned_template_url: String,
+    /// Template assignment field error.
+    pub template_error: Option<String>,
+    /// Custom CSS field error.
+    pub custom_css_error: Option<String>,
     /// Page-type field error (creation only).
     pub layout_error: Option<String>,
     /// Slug field error.
@@ -164,6 +190,11 @@ impl ContentPageFormView {
             form_ticket: String::new(),
             block_editor: crate::views::admin::block_editor::BlockEditorData::empty(),
             blocks_error: None,
+            template_options: Vec::new(),
+            assigned_template_name: String::new(),
+            assigned_template_url: String::new(),
+            template_error: None,
+            custom_css_error: None,
             layout_error: None,
             slug_error: None,
             title_error: None,

@@ -24,11 +24,11 @@ use tower_sessions::Session;
 
 use super::{db_error, layout_for, render, set_flash};
 use crate::services::admin::shop_settings_service::{
-    self, PointsSettingsInput, ShippingSettingsInput, ShopSettingsInput,
+    self, PointsSettingsInput, ShippingSettingsInput, ShopSettingsInput, ThemeSettingsInput,
 };
 use crate::session::CurrentAdmin;
 use crate::validation::field_error;
-use crate::views::admin::shop_settings::ShopSettingsView;
+use crate::views::admin::shop_settings::{ShopSettingsView, ThemeSettingsView};
 
 /// Routes for the shop settings surface: the words form and
 /// the shipping/delivery form are separate posts on the same
@@ -44,6 +44,7 @@ pub fn router() -> Router<PgPool> {
             "/admin/settings/shop/points",
             axum::routing::post(update_points),
         )
+        .route("/admin/settings/theme", get(theme_page).post(update_theme))
 }
 
 /// The shop settings form body: every field a string, exactly
@@ -433,5 +434,105 @@ pub async fn update_points(
         }
         Err(crate::error::AppError::Conflict(_)) => settings_stale(&session).await,
         Err(e) => db_error("shop settings", e),
+    }
+}
+
+/// The theme form body: the four knobs as typed —
+/// validation lives in the service.
+#[derive(Deserialize)]
+pub struct ThemeForm {
+    /// Accent colour as typed.
+    #[serde(default)]
+    theme_accent: String,
+    /// Font stack key.
+    #[serde(default)]
+    theme_font: String,
+    /// Button radius key.
+    #[serde(default)]
+    theme_button_radius: String,
+    /// Content width key.
+    #[serde(default)]
+    theme_content_width: String,
+    /// The settings form ticket (the shared scope).
+    #[serde(default)]
+    form_ticket: String,
+}
+
+/// The theme page's stale-save refusal: the flash
+/// explains, the reloaded page shows the current values.
+async fn theme_stale(session: &Session) -> Response {
+    set_flash(session, crate::messages::STALE_FORM_MESSAGE).await;
+    Redirect::to("/admin/settings/theme").into_response()
+}
+
+/// GET /admin/settings/theme: the theme form with the
+/// stored knobs.
+pub async fn theme_page(
+    State(pool): State<PgPool>,
+    CurrentAdmin(admin): CurrentAdmin,
+    session: Session,
+) -> Response {
+    match shop_settings_service::get_settings(&pool).await {
+        Ok(settings) => {
+            let mut view = ThemeSettingsView::new(
+                layout_for(&pool, &admin, &session).await,
+                ThemeSettingsInput::from_settings(&settings),
+            );
+            view.form_ticket = settings_ticket(&pool, &session).await;
+            render(view)
+        }
+        Err(e) => db_error("theme settings", e),
+    }
+}
+
+/// POST /admin/settings/theme: save the theme knobs. The
+/// ticket discipline is the settings page's own (shared
+/// scope, the row's stamp), and the write goes through
+/// the same audited `update_settings` — a theme save is
+/// a settings save.
+pub async fn update_theme(
+    State(pool): State<PgPool>,
+    CurrentAdmin(admin): CurrentAdmin,
+    session: Session,
+    Form(form): Form<ThemeForm>,
+) -> Response {
+    let Some(expected) = crate::services::form_ticket_service::consume(
+        &session,
+        SETTINGS_TICKET_SCOPE,
+        &form.form_ticket,
+    )
+    .await
+    else {
+        return theme_stale(&session).await;
+    };
+    let input = ThemeSettingsInput {
+        theme_accent: form.theme_accent,
+        theme_font: form.theme_font,
+        theme_button_radius: form.theme_button_radius,
+        theme_content_width: form.theme_content_width,
+    };
+    let current = match shop_settings_service::get_settings(&pool).await {
+        Ok(current) => current,
+        Err(e) => return db_error("theme settings", e),
+    };
+    let settings = match shop_settings_service::validate_theme(&input, &current) {
+        Ok(settings) => settings,
+        Err(errors) => {
+            let mut view = ThemeSettingsView::new(layout_for(&pool, &admin, &session).await, input);
+            view.accent_error = field_error(&errors, "theme_accent");
+            view.font_error = field_error(&errors, "theme_font");
+            view.radius_error = field_error(&errors, "theme_button_radius");
+            view.width_error = field_error(&errors, "theme_content_width");
+            view.form_ticket = settings_ticket(&pool, &session).await;
+            return render(view);
+        }
+    };
+    match shop_settings_service::update_settings(&pool, admin.id, &settings, expected).await {
+        Ok(()) => {
+            set_flash(&session, "テーマ設定を保存しました").await;
+            Redirect::to("/admin/settings/theme").into_response()
+        }
+        Err(crate::error::AppError::Conflict(_)) => theme_stale(&session).await,
+        Err(e) => db_error("theme settings", e),
     }
 }

@@ -11,7 +11,7 @@
 <p class="admin-note">固定ページは削除できません。URL（スラッグ）も変更できません。</p>
 {% endif %}
 
-<form method="post" action="{{ action }}" class="admin-form" data-unsaved-guard>
+<form method="post" action="{{ action }}" class="admin-form pb-form" data-unsaved-guard>
 <input type="hidden" name="form_ticket" value="{{ form_ticket }}">
 <input type="hidden" name="layout" value="{{ page_layout }}">
     <section class="admin-form-section">
@@ -55,6 +55,16 @@
             </select>
             <span class="admin-field-help">下書きのページは店舗に表示されません。</span>
             {% if let Some(message) = status_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>テンプレート <span class="badge-optional">任意</span>
+            <select name="template_id">
+                <option value="">なし（このページのブロックを使う）</option>
+                {% for option in template_options %}<option value="{{ option.id }}"{% if values.template_id == option.id.to_string() %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+            </select>
+            <span class="admin-field-help">テンプレートを選ぶと、店舗ではこのページのブロックの代わりに、テンプレートのブロックが表示されます。テンプレートを編集すると、このページにも反映されます。</span>
+            {% if let Some(message) = template_error %}
             <span class="field-error">{{ message }}</span>
             {% endif %}
         </label>
@@ -103,9 +113,32 @@
         </label>
     </section>
 
-    <section class="admin-form-section">
+    <section class="admin-form-section pb-editor-section">
         <h2 class="admin-form-section-title">ブロック</h2>
+        {% if assigned_template_name.is_empty() %}
         {% include "admin/parts/block_editor.html" %}
+        {% else %}
+        <div class="pb-template-notice">
+            <p>このページはテンプレート「{{ assigned_template_name }}」を使用しています。店舗ではテンプレートのブロックが表示され、このページのブロックは使われません（ブロックの内容はそのまま残っています）。</p>
+            <p class="pb-template-notice-actions">
+                <a class="secondary-button" href="{{ assigned_template_url }}">テンプレートを編集</a>
+                <button type="button" class="secondary-button" data-pb-unassign-template>テンプレートを解除</button>
+            </p>
+            <p class="admin-field-help">解除すると、このページ自身のブロックが再び表示されます。解除は「保存する」で確定します。</p>
+        </div>
+        <input type="hidden" name="blocks" value="{{ values.blocks }}">
+        {% endif %}
+    </section>
+
+    <section class="admin-form-section">
+        <h2 class="admin-form-section-title">カスタムCSS</h2>
+        <label>このページだけに適用するCSS <span class="badge-optional">任意</span>
+            <textarea name="custom_css" rows="6" spellcheck="false">{{ values.custom_css }}</textarea>
+            <span class="admin-field-help">このページにだけ適用されるCSSです。入力した内容はそのまま出力されます（20,000文字まで）。</span>
+            {% if let Some(message) = custom_css_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
     </section>
 
     <div class="admin-form-actions">

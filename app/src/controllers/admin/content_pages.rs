@@ -101,6 +101,13 @@ pub struct ContentPageForm {
     /// (CMS_SPEC §10).
     #[serde(default)]
     blocks: String,
+    /// Per-item custom CSS as typed (CMS_SPEC §10).
+    #[serde(default)]
+    custom_css: String,
+    /// The assigned template's ID as the select's value
+    /// (empty = no template; CMS_SPEC §10).
+    #[serde(default)]
+    template_id: String,
     /// The one-time form ticket minted when this form was
     /// rendered (see `form_ticket_service`); empty when a
     /// client posts without rendering the form, which the
@@ -123,6 +130,8 @@ impl From<ContentPageForm> for ContentPageInput {
             layout: form.layout,
             in_sitemap: form.in_sitemap.is_some(),
             blocks: form.blocks,
+            custom_css: form.custom_css,
+            template_id: form.template_id,
         }
     }
 }
@@ -143,10 +152,16 @@ pub struct PreviewForm {
     #[serde(default)]
     layout: String,
     /// Builder blocks JSON from the editor's hidden field:
-    /// a preview with valid blocks renders them, exactly
-    /// as publishing will serve them.
+    /// a preview with valid blocks renders them through
+    /// the preview render (hidden blocks marked); an
+    /// invalid payload answers the error note, never a
+    /// failure.
     #[serde(default)]
     blocks: String,
+    /// Unsaved custom CSS: the preview emits it like the
+    /// published page will (breakout-neutralised).
+    #[serde(default)]
+    custom_css: String,
 }
 
 /// The pages list's query: the hub tab's type filter.
@@ -185,12 +200,18 @@ pub async fn hub(
         Ok(n) => n,
         Err(e) => return db_error("pages hub", e),
     };
+    let template_count =
+        match crate::services::admin::page_template_service::count_templates(&pool).await {
+            Ok(n) => n,
+            Err(e) => return db_error("pages hub", e),
+        };
     render(PagesHubView {
         layout: layout_for(&pool, &admin, &session).await,
         nav: "pages",
         blog_count,
         landing_count,
         standard_count,
+        template_count,
     })
 }
 
@@ -272,6 +293,7 @@ pub async fn new_page(
         values,
     );
     view.block_editor = block_editor_data(&pool, "").await;
+    fill_template_fields(&pool, &mut view).await;
     render(view)
 }
 
@@ -390,26 +412,29 @@ pub async fn preview(
     // The preview renders exactly what publishing would serve:
     // an HTML body goes through the same sanitiser the save
     // path applies, so the two can never diverge.
-    // Builder blocks, when the editor carries valid ones,
-    // preview as the blocks — the published render.
-    let preview_blocks = crate::models::page_block::parse_blocks(&form.blocks)
-        .ok()
-        .and_then(|list| crate::models::page_block::validate_blocks(&list).ok())
-        .filter(|list| !list.is_empty());
-    if let Some(blocks) = preview_blocks {
-        let body_html = crate::services::page_block_service::render(&pool, &blocks).await;
+    // Builder blocks, when the editor carries any, decide
+    // the preview body through the shared resolver: the
+    // preview render for a valid list, the error note for
+    // an invalid one.
+    if let Some(preview) =
+        crate::services::page_block_service::preview_body(&pool, &form.blocks).await
+    {
         let mut response = if form.layout == "landing" {
             crate::controllers::storefront::render(LandingView {
                 meta_description: header.shop.meta_description().to_string(),
                 header,
                 title: form.title.clone(),
-                body_html,
+                body_html: preview.html,
+                blocks_css: preview.renders_blocks,
+                custom_css: crate::util::custom_css::style_safe(&form.custom_css),
             })
         } else {
             crate::controllers::storefront::render(ContentView {
                 header,
                 title: form.title.clone(),
-                body_html,
+                body_html: preview.html,
+                blocks_css: preview.renders_blocks,
+                custom_css: crate::util::custom_css::style_safe(&form.custom_css),
                 updated_label: None,
             })
         };
@@ -437,12 +462,16 @@ pub async fn preview(
             header,
             title: form.title,
             body_html,
+            blocks_css: false,
+            custom_css: crate::util::custom_css::style_safe(&form.custom_css),
         })
     } else {
         crate::controllers::storefront::render(ContentView {
             header,
             title: form.title,
             body_html: rendered,
+            blocks_css: false,
+            custom_css: crate::util::custom_css::style_safe(&form.custom_css),
             updated_label: None,
         })
     };
@@ -583,7 +612,33 @@ async fn form_view_for(
     .await;
     let blocks_json = view.values.blocks.clone();
     view.block_editor = block_editor_data(pool, &blocks_json).await;
+    fill_template_fields(pool, &mut view).await;
     view
+}
+
+/// Fills the form view's template fields: the select's
+/// options (every template) and, when the form's values
+/// carry an assignment, the assigned template's name and
+/// editor URL for the block section's notice. A template
+/// read failure degrades to no options, never a failed
+/// form (the block editor's catalogue discipline).
+async fn fill_template_fields(pool: &PgPool, view: &mut ContentPageFormView) {
+    let templates = crate::services::admin::page_template_service::list_all(pool)
+        .await
+        .unwrap_or_default();
+    if let Ok(id) = view.values.template_id.trim().parse::<i64>()
+        && let Some(template) = templates.iter().find(|t| t.id == id)
+    {
+        view.assigned_template_name = template.name.clone();
+        view.assigned_template_url = format!("/admin/content/templates/{}", template.id);
+    }
+    view.template_options = templates
+        .iter()
+        .map(|t| crate::views::admin::content_pages::TemplateOption {
+            id: t.id,
+            name: t.name.clone(),
+        })
+        .collect();
 }
 
 /// Loads the shared block editor's data for one form
@@ -644,8 +699,11 @@ async fn form_with_errors(
     if id.is_none() {
         let blocks_json = view.values.blocks.clone();
         view.block_editor = block_editor_data(pool, &blocks_json).await;
+        fill_template_fields(pool, &mut view).await;
     }
     view.blocks_error = field_error(errors, "blocks");
+    view.template_error = field_error(errors, "template_id");
+    view.custom_css_error = field_error(errors, "custom_css");
     view.layout_error = field_error(errors, "layout");
     view.slug_error = field_error(errors, "slug");
     view.title_error = field_error(errors, "title");

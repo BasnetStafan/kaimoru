@@ -14,8 +14,8 @@ pub const REVISION_CAP: i64 = 50;
 
 /// The page column set, bound once so every read agrees about
 /// the shape.
-const PAGE_COLUMNS: &str = "id, slug, kind, title, body_md, format, meta_description, blocks, status, \
-    layout, in_sitemap, created_at, updated_at";
+const PAGE_COLUMNS: &str = "id, slug, kind, title, body_md, format, meta_description, blocks, custom_css, \
+    status, layout, in_sitemap, created_at, updated_at, template_id";
 
 /// Returns pages for the admin list, system pages first
 /// (in seed order), then custom pages in creation order, each
@@ -207,8 +207,9 @@ pub async fn insert(
 ) -> Result<i64, AppError> {
     let row: (i64,) = sqlx::query_as(
         "INSERT INTO content_pages \
-         (slug, kind, title, body_md, format, meta_description, blocks, status, layout, in_sitemap) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+         (slug, kind, title, body_md, format, meta_description, blocks, status, layout, in_sitemap, \
+          custom_css, template_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id",
     )
     .bind(page.slug)
     .bind(page.kind)
@@ -220,6 +221,8 @@ pub async fn insert(
     .bind(page.status)
     .bind(page.layout)
     .bind(page.in_sitemap)
+    .bind(page.custom_css)
+    .bind(page.template_id)
     .fetch_one(&mut **tx)
     .await
     .map_err(|e| AppError::db("insert content page", e))?;
@@ -261,11 +264,13 @@ pub async fn update(
     in_sitemap: bool,
     admin_id: i64,
     blocks: &str,
+    custom_css: &str,
+    template_id: Option<i64>,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE content_pages SET title = $1, body_md = $2, format = $3, \
                 meta_description = $4, status = $5, updated_at = now(), updated_by = $7, \
-                in_sitemap = $8, blocks = $9 \
+                in_sitemap = $8, blocks = $9, custom_css = $10, template_id = $11 \
          WHERE id = $6",
     )
     .bind(title)
@@ -277,6 +282,8 @@ pub async fn update(
     .bind(admin_id)
     .bind(in_sitemap)
     .bind(blocks)
+    .bind(custom_css)
+    .bind(template_id)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("update content page", e))?;
@@ -309,8 +316,9 @@ pub async fn insert_revision(
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO content_revisions \
-         (page_id, title, body_md, format, meta_description, blocks, edited_by) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+         (page_id, title, body_md, format, meta_description, blocks, edited_by, custom_css, \
+          template_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind(page.id)
     .bind(&page.title)
@@ -319,6 +327,8 @@ pub async fn insert_revision(
     .bind(&page.meta_description)
     .bind(&page.blocks)
     .bind(edited_by)
+    .bind(&page.custom_css)
+    .bind(page.template_id)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("insert content revision", e))?;
@@ -353,7 +363,7 @@ pub async fn list_revisions(
 ) -> Result<Vec<ContentRevisionSummary>, AppError> {
     sqlx::query_as::<_, ContentRevisionSummary>(
         "SELECT r.id, r.page_id, r.title, r.body_md, r.format, r.meta_description, r.blocks, \
-                r.edited_by, r.created_at, a.display_name AS editor_name \
+                r.custom_css, r.template_id, r.edited_by, r.created_at, a.display_name AS editor_name \
          FROM content_revisions r JOIN admins a ON a.id = r.edited_by \
          WHERE r.page_id = $1 ORDER BY r.id DESC",
     )
@@ -372,8 +382,8 @@ pub async fn find_revision(
     revision_id: i64,
 ) -> Result<Option<ContentRevision>, AppError> {
     sqlx::query_as::<_, ContentRevision>(
-        "SELECT id, page_id, title, body_md, format, meta_description, blocks, edited_by, \
-                created_at \
+        "SELECT id, page_id, title, body_md, format, meta_description, blocks, custom_css, \
+                template_id, edited_by, created_at \
          FROM content_revisions WHERE page_id = $1 AND id = $2",
     )
     .bind(page_id)
@@ -390,8 +400,8 @@ pub async fn find_revision_tx(
     revision_id: i64,
 ) -> Result<Option<ContentRevision>, AppError> {
     sqlx::query_as::<_, ContentRevision>(
-        "SELECT id, page_id, title, body_md, format, meta_description, blocks, edited_by, \
-                created_at \
+        "SELECT id, page_id, title, body_md, format, meta_description, blocks, custom_css, \
+                template_id, edited_by, created_at \
          FROM content_revisions WHERE page_id = $1 AND id = $2",
     )
     .bind(page_id)

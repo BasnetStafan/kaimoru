@@ -75,6 +75,20 @@ pub struct ShopSettings {
     /// The closed page's message; empty renders the
     /// code default.
     pub maintenance_message: String,
+    /// Theme accent colour (CMS_SPEC §10): a `#RRGGBB`
+    /// hex the storefront's `--accent` token takes;
+    /// empty = the built-in accent.
+    pub theme_accent: String,
+    /// Theme font stack key (CMS_SPEC §10): `noto` (the
+    /// built-in stack), `serif` or `rounded` — curated
+    /// system stacks, never a download.
+    pub theme_font: String,
+    /// Theme button radius key (CMS_SPEC §10): `square`,
+    /// `rounded` (the built-in) or `pill`.
+    pub theme_button_radius: String,
+    /// Theme content width key (CMS_SPEC §10): `narrow`,
+    /// `standard` (the built-in) or `wide`.
+    pub theme_content_width: String,
 }
 
 /// The fee triple the pricing path consumes, lifted out of
@@ -177,7 +191,31 @@ impl ShopSettings {
             points_expiry_days: 180,
             maintenance_mode: false,
             maintenance_message: String::new(),
+            theme_accent: String::new(),
+            theme_font: "noto".to_string(),
+            theme_button_radius: "rounded".to_string(),
+            theme_content_width: "standard".to_string(),
         }
+    }
+
+    /// Returns the theme knobs the storefront consumes.
+    pub fn theme_settings(&self) -> ThemeSettings {
+        ThemeSettings {
+            accent: self.theme_accent.clone(),
+            font: self.theme_font.clone(),
+            button_radius: self.theme_button_radius.clone(),
+            content_width: self.theme_content_width.clone(),
+        }
+    }
+
+    /// The storefront's theme override CSS: empty while
+    /// every knob is at its default (the layout then
+    /// emits nothing at all and the built-in look is
+    /// byte-identical), else the one `<style>` block's
+    /// contents mapping the knobs onto the stylesheet's
+    /// design tokens.
+    pub fn theme_override_css(&self) -> String {
+        self.theme_settings().override_css()
     }
 
     /// Returns the fee triple the pricing path consumes.
@@ -255,5 +293,154 @@ impl ShopSettings {
     /// needs at least an address or a page to point at.
     pub fn has_contact(&self) -> bool {
         !self.contact_email.is_empty() || !self.contact_url.is_empty()
+    }
+}
+
+/// The theme quadruple the storefront consumes, lifted
+/// out of the settings row (the `FeeSettings` pattern):
+/// four appearance knobs — accent colour, font stack,
+/// button radius, content width — each with a built-in
+/// default the override CSS stays silent about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThemeSettings {
+    /// Accent colour as stored: a `#RRGGBB` hex, or
+    /// empty for the built-in accent.
+    pub accent: String,
+    /// Font stack key: `noto`, `serif` or `rounded`.
+    pub font: String,
+    /// Button radius key: `square`, `rounded` or `pill`.
+    pub button_radius: String,
+    /// Content width key: `narrow`, `standard` or `wide`.
+    pub content_width: String,
+}
+
+/// Whether a stored accent value is a strict `#RRGGBB`
+/// hex colour. The admin service validates with this
+/// same rule, and the CSS builder re-checks with it —
+/// so the emitted override can only ever contain a
+/// validated colour, never raw input.
+pub fn is_valid_accent(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
+}
+
+impl ThemeSettings {
+    /// The built-in look: every knob at its default.
+    pub fn fallback() -> Self {
+        Self {
+            accent: String::new(),
+            font: "noto".to_string(),
+            button_radius: "rounded".to_string(),
+            content_width: "standard".to_string(),
+        }
+    }
+
+    /// Whether every knob sits at its default.
+    pub fn is_default(&self) -> bool {
+        *self == Self::fallback()
+    }
+
+    /// The font stack a key names; `None` for the
+    /// default key (and for an unknown key, which the
+    /// save path refuses — an unknown stored value
+    /// degrades to the built-in stack, never to output).
+    fn font_stack(&self) -> Option<&'static str> {
+        match self.font.as_str() {
+            "serif" => Some(
+                "\"Hiragino Mincho ProN\", \"Yu Mincho\", \"YuMincho\", \"Noto Serif JP\", serif",
+            ),
+            "rounded" => Some(
+                "\"Hiragino Maru Gothic ProN\", \"Hiragino Maru Gothic Pro\", \"Yu Gothic\", \"Noto Sans JP\", sans-serif",
+            ),
+            _ => None,
+        }
+    }
+
+    /// Builds the override CSS for the storefront
+    /// layout's `<style>` element: `:root` variable
+    /// overrides only, assembled from the validated
+    /// accent (re-checked here) and the closed enum
+    /// tables — no stored string reaches the output
+    /// except the accent hex itself, after validation.
+    /// Empty when every knob is at its default.
+    pub fn override_css(&self) -> String {
+        if self.is_default() {
+            return String::new();
+        }
+        let mut vars = String::new();
+        if is_valid_accent(&self.accent) {
+            let accent = &self.accent;
+            vars.push_str(&format!(
+                "--accent:{accent};--accent-dark:color-mix(in srgb,{accent} 55%,#000);--accent-tint:color-mix(in srgb,{accent} 12%,#fff);--focus-ring:0 0 0 3px color-mix(in srgb,{accent} 15%,transparent);"
+            ));
+        }
+        if let Some(stack) = self.font_stack() {
+            vars.push_str(&format!("--font-body:{stack};"));
+        }
+        match self.button_radius.as_str() {
+            "square" => vars.push_str("--btn-radius:0px;"),
+            "pill" => vars.push_str("--btn-radius:999px;"),
+            _ => {}
+        }
+        match self.content_width.as_str() {
+            "narrow" => vars.push_str("--wrap:960px;"),
+            "wide" => vars.push_str("--wrap:1360px;"),
+            _ => {}
+        }
+        if vars.is_empty() {
+            String::new()
+        } else {
+            format!(":root{{{vars}}}")
+        }
+    }
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::*;
+
+    #[test]
+    fn defaults_emit_no_override() {
+        assert_eq!(ThemeSettings::fallback().override_css(), "");
+        let mut settings = ShopSettings::fallback();
+        assert_eq!(settings.theme_override_css(), "");
+        settings.theme_accent = "#B91C1C".to_string();
+        let css = settings.theme_override_css();
+        assert!(css.contains("--accent:#B91C1C;"));
+        assert!(css.starts_with(":root{"));
+    }
+
+    #[test]
+    fn an_unvalidated_accent_never_reaches_the_css() {
+        let theme = ThemeSettings {
+            accent: "red; } body { display:none".to_string(),
+            ..ThemeSettings::fallback()
+        };
+        assert!(!theme.override_css().contains("display"));
+        assert!(theme.override_css().is_empty());
+        assert!(is_valid_accent("#0F766E"));
+        assert!(!is_valid_accent("0F766E"));
+        assert!(!is_valid_accent("#0F766"));
+    }
+
+    #[test]
+    fn enum_knobs_map_to_their_tokens() {
+        let theme = ThemeSettings {
+            font: "serif".to_string(),
+            button_radius: "pill".to_string(),
+            content_width: "wide".to_string(),
+            ..ThemeSettings::fallback()
+        };
+        let css = theme.override_css();
+        assert!(css.contains("--font-body:"));
+        assert!(css.contains("Mincho"));
+        assert!(css.contains("--btn-radius:999px;"));
+        assert!(css.contains("--wrap:1360px;"));
+        // Unknown stored values degrade to no override.
+        let unknown = ThemeSettings {
+            font: "comic".to_string(),
+            ..ThemeSettings::fallback()
+        };
+        assert_eq!(unknown.override_css(), "");
     }
 }

@@ -1,0 +1,12 @@
+{# Page builder slideshow block (CMS_SPEC §10): a CSS
+   scroll-snap carousel — no script, no autoplay. #}
+<div class="pb-block pb-slideshow">
+    <div class="pb-slides">
+        {% for slide in slides %}
+        <figure class="pb-slide">
+            <img src="{{ slide.image_path }}" alt="{{ slide.caption }}" loading="lazy" decoding="async">
+            {% if !slide.caption.is_empty() %}<figcaption>{{ slide.caption }}</figcaption>{% endif %}
+        </figure>
+        {% endfor %}
+    </div>
+</div>

@@ -40,6 +40,20 @@ pub struct ContentPage {
     /// array in [`crate::models::page_block`]'s canonical
     /// form; `[]` renders the body exactly as before.
     pub blocks: String,
+    /// Per-item custom CSS (CMS_SPEC §10): the operator's
+    /// own stylesheet text for this item only, emitted as
+    /// one `<style>` element in its head; empty emits
+    /// nothing. Stored as written; breakout-neutralised
+    /// at render (see [`crate::util::custom_css`]).
+    pub custom_css: String,
+    /// The reusable template this page renders through
+    /// (CMS_SPEC §10), when one is assigned: the
+    /// storefront renders the TEMPLATE's blocks (a live
+    /// reference — editing the template changes this
+    /// page), and this page's own blocks stay stored,
+    /// unused, until the assignment is removed.
+    pub template_id: Option<i64>,
+
     /// `draft` or `published`; drafts 404 on the storefront.
     pub status: String,
     /// Page type (CMS_SPEC §9): `standard` (the historic
@@ -163,12 +177,17 @@ pub struct NewContentPage<'a> {
     pub meta_description: &'a str,
     /// Builder blocks, canonical storage form.
     pub blocks: &'a str,
+    /// Per-item custom CSS, as written.
+    pub custom_css: &'a str,
     /// `draft` or `published`.
     pub status: &'a str,
     /// Page type: `standard` or `landing` (CMS_SPEC §9).
     pub layout: &'a str,
     /// Whether the sitemap may list the page.
     pub in_sitemap: bool,
+    /// The assigned template's ID, when one is chosen at
+    /// creation (editable afterwards like any field).
+    pub template_id: Option<i64>,
 }
 
 /// A content page plus the name of the admin who last saved it
@@ -204,6 +223,12 @@ pub struct ContentRevision {
     /// Builder blocks before the recording save, canonical
     /// storage form.
     pub blocks: String,
+    /// Custom CSS before the recording save.
+    pub custom_css: String,
+    /// The template assignment before the recording
+    /// save: a restore brings back the template the page
+    /// used then, alongside its blocks.
+    pub template_id: Option<i64>,
     /// The admin whose save or restore recorded this snapshot.
     pub edited_by: i64,
     /// When the snapshot was recorded.
@@ -245,6 +270,8 @@ mod tests {
             format: "markdown".to_string(),
             meta_description: String::new(),
             blocks: "[]".to_string(),
+            custom_css: String::new(),
+            template_id: None,
             status: "published".to_string(),
             layout: layout.to_string(),
             in_sitemap: true,

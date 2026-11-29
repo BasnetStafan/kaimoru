@@ -93,16 +93,59 @@ pub fn render_body(page: &ContentPage) -> String {
     html
 }
 
+/// The blocks a page's public surface renders, as the
+/// stored JSON: the assigned template's blocks when a
+/// template is assigned (the live reference — the
+/// template's own list, even when empty, because the
+/// assignment is what the operator chose), else the
+/// page's own. A template that cannot be read (the
+/// foreign key makes a missing one unreachable; a failed
+/// read is the other case) logs and falls back to the
+/// page's own blocks, so one bad read degrades a page
+/// instead of failing it.
+pub async fn effective_blocks(pool: &PgPool, page: &ContentPage) -> String {
+    if let Some(template_id) = page.template_id {
+        match crate::repositories::page_template_repository::find_by_id(pool, template_id).await {
+            Ok(Some(template)) => return template.blocks,
+            Ok(None) => {
+                tracing::error!(
+                    page_id = page.id,
+                    template_id,
+                    "assigned page template is missing; rendering the page's own blocks"
+                );
+            }
+            Err(e) => {
+                tracing::error!(
+                    page_id = page.id,
+                    template_id,
+                    "page template read failed, rendering the page's own blocks: {e}"
+                );
+            }
+        }
+    }
+    page.blocks.clone()
+}
+
+/// Whether the page's public surface renders blocks —
+/// the resolved list's answer, so an assigned page links
+/// the block stylesheet for its TEMPLATE's blocks.
+pub async fn renders_blocks(pool: &PgPool, page: &ContentPage) -> bool {
+    crate::models::page_block::has_blocks(&effective_blocks(pool, page).await)
+}
+
 /// Renders a page for its public surface, builder-aware
 /// (CMS_SPEC §10): a page with blocks renders them with
 /// embed expansion; a page without keeps its exact
 /// historical behaviour — landing bodies expand embeds,
-/// standard bodies do not.
+/// standard bodies do not. The blocks are the resolved
+/// ones (see [`effective_blocks`]): an assigned page
+/// renders its template's.
 pub async fn render_page(pool: &PgPool, page: &ContentPage) -> String {
-    if page.has_blocks() {
+    let blocks = effective_blocks(pool, page).await;
+    if crate::models::page_block::has_blocks(&blocks) {
         return crate::services::page_block_service::render(
             pool,
-            &crate::models::page_block::stored_blocks(&page.blocks),
+            &crate::models::page_block::stored_blocks(&blocks),
         )
         .await;
     }

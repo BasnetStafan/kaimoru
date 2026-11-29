@@ -1,0 +1,260 @@
+/* Page builder blocks (CMS_SPEC §10): the block types'
+   styles for content pages, landing pages and blog
+   posts. This file is linked only by responses that
+   render blocks — the three page views carry the flag —
+   so pages without blocks never pay for it. One shared
+   file for every builder-rendered page. */
+
+.pb-block {
+    margin: 28px 0;
+}
+.pb-hero {
+    text-align: center;
+    background: var(--tint);
+    border-radius: 12px;
+    padding: 40px 24px;
+}
+.pb-hero-image {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin-bottom: 24px;
+}
+.pb-hero-text h2 {
+    font-size: 2rem;
+    margin: 0 0 12px;
+}
+.pb-hero-text p {
+    color: var(--muted-strong);
+}
+.pb-hero-cta {
+    margin-top: 20px;
+}
+.pb-image {
+    text-align: center;
+}
+.pb-image img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+.pb-image figcaption {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 8px;
+}
+.pb-image-text {
+    display: flex;
+    gap: 28px;
+    align-items: center;
+}
+.pb-image-text-media,
+.pb-image-text-body {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.pb-image-text-media img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+.pb-image-text.pb-image-right {
+    flex-direction: row-reverse;
+}
+@media (max-width: 640px) {
+    .pb-image-text,
+    .pb-image-text.pb-image-right {
+        flex-direction: column;
+    }
+}
+.pb-cta {
+    background: var(--accent-tint);
+    border-radius: 12px;
+    padding: 28px 24px;
+    text-align: center;
+}
+.pb-cta-text {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0 0 16px;
+}
+.pb-cta-button {
+    margin: 0;
+}
+.pb-faq-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 10px 0;
+    background: var(--surface);
+}
+.pb-faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.pb-faq-answer {
+    margin-top: 10px;
+}
+.pb-divider {
+    border: none;
+    border-top: 1px solid var(--line);
+}
+.pb-space {
+    height: 24px;
+}
+
+/* Design + visibility wrappers (CMS_SPEC §10): the
+   pb-design element carries a block's presets — a
+   background tint, padding steps, the full-width
+   breakout, device hiding. The wrapped block's own
+   margin moves to the wrapper so padding and
+   backgrounds wrap the whole block. */
+.pb-design {
+    margin: 28px 0;
+}
+.pb-design > .pb-block {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+.pb-bg-muted {
+    background: var(--tint);
+    border-radius: 12px;
+}
+.pb-bg-accent {
+    background: var(--accent-tint);
+    border-radius: 12px;
+}
+.pb-pt-s { padding-top: 16px; }
+.pb-pt-m { padding-top: 32px; }
+.pb-pt-l { padding-top: 56px; }
+.pb-pb-s { padding-bottom: 16px; }
+.pb-pb-m { padding-bottom: 32px; }
+.pb-pb-l { padding-bottom: 56px; }
+.pb-full {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    padding-left: 20px;
+    padding-right: 20px;
+}
+@media (max-width: 640px) {
+    .pb-vis-desktop { display: none; }
+}
+@media (min-width: 641px) {
+    .pb-vis-mobile { display: none; }
+}
+/* Slideshow: CSS scroll-snap, no script. */
+.pb-slides {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 8px;
+}
+.pb-slide {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+    margin: 0;
+}
+.pb-slide img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+}
+.pb-slide figcaption {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 8px;
+    text-align: center;
+}
+@media (min-width: 641px) {
+    .pb-slide { flex-basis: 46%; }
+}
+/* Featured product. */
+.pb-featured {
+    display: flex;
+    gap: 28px;
+    align-items: center;
+}
+.pb-featured-media {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.pb-featured-media img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+}
+.pb-featured-body {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.pb-featured-body h3 {
+    font-size: 1.4rem;
+    margin: 8px 0;
+}
+.pb-featured-description {
+    color: var(--muted-strong);
+}
+@media (max-width: 640px) {
+    .pb-featured {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+/* Columns. */
+.pb-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 24px;
+}
+.pb-column img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+.pb-column h3 {
+    margin: 10px 0 6px;
+}
+.pb-column-link {
+    color: inherit;
+    text-decoration: none;
+}
+/* Category list. */
+.pb-catlist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+}
+.pb-catlist-card {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+    text-decoration: none;
+    color: inherit;
+    background: var(--surface);
+}
+.pb-catlist-card img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+.pb-catlist-name {
+    font-weight: 600;
+}
+/* Group: children stack inside the container; the
+   outermost children's own margins give way to the
+   group's, so a group reads as one section. */
+.pb-group > .pb-block:first-child,
+.pb-group > .pb-design:first-child {
+    margin-top: 0;
+}
+.pb-group > .pb-block:last-child,
+.pb-group > .pb-design:last-child {
+    margin-bottom: 0;
+}

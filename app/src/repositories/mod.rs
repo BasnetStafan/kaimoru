@@ -25,6 +25,7 @@ pub mod notice_repository;
 pub mod notification_template_repository;
 pub mod ops_repository;
 pub mod order_repository;
+pub mod page_template_repository;
 pub mod payment_repository;
 pub mod pending_registration_repository;
 pub mod point_repository;

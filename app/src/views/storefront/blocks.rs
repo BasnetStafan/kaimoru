@@ -109,6 +109,85 @@ pub struct SpacerBlockView {
     pub divider: bool,
 }
 
+/// One slide as the template sees it.
+pub struct SlideView {
+    /// Uploads image path.
+    pub image_path: String,
+    /// Caption under the image; may be empty.
+    pub caption: String,
+}
+
+/// Renders parts/blocks/slideshow.html: the scroll-snap
+/// carousel (stylesheet-only, no script, no autoplay).
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/slideshow.html")]
+pub struct SlideshowBlockView {
+    /// The slides, in authored order.
+    pub slides: Vec<SlideView>,
+}
+
+/// One column as the template sees it: the headline
+/// plain, the text already Markdown-rendered.
+pub struct ColumnView {
+    /// The column's headline; may be empty.
+    pub title: String,
+    /// The text's rendered HTML (template renders raw).
+    pub text_html: String,
+    /// Uploads image path; empty renders no image.
+    pub image_path: String,
+    /// Link target wrapping the image and headline;
+    /// empty renders them unlinked.
+    pub link_url: String,
+}
+
+/// Renders parts/blocks/columns.html: the row of text
+/// columns.
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/columns.html")]
+pub struct ColumnsBlockView {
+    /// The columns, in authored order.
+    pub items: Vec<ColumnView>,
+}
+
+/// Renders parts/blocks/featured_product.html: one
+/// product at feature size — the embed card's data
+/// (purchasability resolved by the shared embed card) with a
+/// large image and a description line. Rendered by the
+/// block-embed expansion, not by `render_one`: the
+/// product data is a batch catalogue load.
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/featured_product.html")]
+pub struct FeaturedProductBlockView {
+    /// The embed card (product + purchasability action).
+    pub card: crate::views::storefront::blog_embed::BlogEmbedCard,
+    /// The description to show: the product's own when
+    /// it carries one, else the block's manual text;
+    /// empty renders no line.
+    pub description: String,
+}
+
+/// One category card of a category-list block.
+#[derive(Clone)]
+pub struct CategoryListCardView {
+    /// The category's display name.
+    pub name: String,
+    /// A representative product image (the category's
+    /// first public product's thumbnail); empty renders
+    /// a name-only card.
+    pub image_path: String,
+}
+
+/// Renders parts/blocks/category_list.html: the grid of
+/// category cards. Rendered by the block-embed
+/// expansion, like the featured product.
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/category_list.html")]
+pub struct CategoryListBlockView {
+    /// The cards, in the block's pick order (missing or
+    /// non-public categories already dropped).
+    pub cards: Vec<CategoryListCardView>,
+}
+
 /// Renders parts/blocks/html.html: the owner's raw HTML,
 /// rendered exactly as written (CMS_SPEC §10 — the block
 /// exists to bypass the sanitizer; see the spec for the

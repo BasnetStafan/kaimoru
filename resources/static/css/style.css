@@ -27,6 +27,12 @@
     --r-pill: 999px;
     --focus-ring: 0 0 0 3px rgba(15, 118, 110, 0.15);
     --wrap: 1200px;
+    /* Theme knobs (CMS_SPEC §10): the defaults ARE the
+       built-in look; the theme settings override these
+       variables from one <style> block in the layout
+       when a knob leaves its default. */
+    --font-body: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    --btn-radius: 10px;
 }
 
 /* Every image stays inside its container; components layer
@@ -46,7 +52,7 @@ body {
     min-height: 100vh;
     background-color: var(--paper);
     color: var(--ink);
-    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    font-family: var(--font-body);
 }
 
 /* Links: the theme default. An anchor no component claims is
@@ -554,7 +560,7 @@ img.hero-slide,
     color: var(--surface);
     text-decoration: none;
     border: 1px solid var(--accent);
-    border-radius: var(--r-md);
+    border-radius: var(--btn-radius);
     padding: 12px 24px;
     font-size: 15px;
     font-weight: 700;
@@ -1599,103 +1605,5 @@ img.hero-slide,
     border: 1px solid var(--accent);
     border-radius: var(--r-pill);
 }
-
-/* Page builder blocks (CMS_SPEC §10): one shared section
-   rhythm for pages, landing pages and posts. */
-.pb-block {
-    margin: 28px 0;
-}
-.pb-hero {
-    text-align: center;
-    background: var(--tint);
-    border-radius: 12px;
-    padding: 40px 24px;
-}
-.pb-hero-image {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-    margin-bottom: 24px;
-}
-.pb-hero-text h2 {
-    font-size: 2rem;
-    margin: 0 0 12px;
-}
-.pb-hero-text p {
-    color: var(--muted-strong);
-}
-.pb-hero-cta {
-    margin-top: 20px;
-}
-.pb-image {
-    text-align: center;
-}
-.pb-image img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-}
-.pb-image figcaption {
-    color: var(--muted);
-    font-size: 0.9rem;
-    margin-top: 8px;
-}
-.pb-image-text {
-    display: flex;
-    gap: 28px;
-    align-items: center;
-}
-.pb-image-text-media,
-.pb-image-text-body {
-    flex: 1 1 0;
-    min-width: 0;
-}
-.pb-image-text-media img {
-    width: 100%;
-    height: auto;
-    border-radius: 8px;
-}
-.pb-image-text.pb-image-right {
-    flex-direction: row-reverse;
-}
-@media (max-width: 640px) {
-    .pb-image-text,
-    .pb-image-text.pb-image-right {
-        flex-direction: column;
-    }
-}
-.pb-cta {
-    background: var(--accent-tint);
-    border-radius: 12px;
-    padding: 28px 24px;
-    text-align: center;
-}
-.pb-cta-text {
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin: 0 0 16px;
-}
-.pb-cta-button {
-    margin: 0;
-}
-.pb-faq-item {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px 16px;
-    margin: 10px 0;
-    background: var(--surface);
-}
-.pb-faq-item summary {
-    cursor: pointer;
-    font-weight: 600;
-}
-.pb-faq-answer {
-    margin-top: 10px;
-}
-.pb-divider {
-    border: none;
-    border-top: 1px solid var(--line);
-}
-.pb-space {
-    height: 24px;
-}
+/* Page builder block styles live in css/blocks.css,
+   linked only by pages that render blocks (CMS_SPEC §10). */

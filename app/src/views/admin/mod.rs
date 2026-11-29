@@ -23,6 +23,7 @@ pub mod menus;
 pub mod notfound;
 pub mod notices;
 pub mod orders;
+pub mod page_templates;
 pub mod payments;
 pub mod post_categories;
 pub mod posts;

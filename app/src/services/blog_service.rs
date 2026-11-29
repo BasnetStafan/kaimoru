@@ -222,7 +222,12 @@ pub async fn expand_embeds(pool: &PgPool, marked_html: &str) -> String {
 /// Renders a post's body and expands its embeds in one
 /// call: the post page's and the admin preview's read.
 pub async fn render_body_expanded(pool: &PgPool, post: &Post) -> String {
-    expand_embeds(pool, &render_body(post)).await
+    let expanded = expand_embeds(pool, &render_body(post)).await;
+    // Builder posts also carry the block-embed markers
+    // (featured product / category list) in their marked
+    // render; expand them against the post's own list.
+    let blocks = crate::models::page_block::stored_blocks(&post.blocks);
+    crate::services::page_block_service::expand_block_embeds(pool, &blocks, &expanded).await
 }
 
 /// Renders one product embed's card; a render failure
@@ -351,6 +356,7 @@ mod tests {
                 format: "markdown".to_string(),
                 excerpt: excerpt.to_string(),
                 blocks: "[]".to_string(),
+                custom_css: String::new(),
                 meta_description: String::new(),
                 cover_image_path: None,
                 category_id: None,
@@ -378,6 +384,7 @@ mod tests {
             format: "markdown".to_string(),
             excerpt: String::new(),
             blocks: "[]".to_string(),
+            custom_css: String::new(),
             meta_description: String::new(),
             cover_image_path: None,
             category_id: None,

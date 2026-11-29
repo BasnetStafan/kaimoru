@@ -1,0 +1,12 @@
+{# Page builder columns block (CMS_SPEC §10). #}
+<div class="pb-block pb-columns">
+    {% for item in items %}
+    <div class="pb-column">
+        {% if !item.link_url.is_empty() %}<a class="pb-column-link" href="{{ item.link_url }}">{% endif %}
+        {% if !item.image_path.is_empty() %}<img src="{{ item.image_path }}" alt="{{ item.title }}" loading="lazy" decoding="async">{% endif %}
+        {% if !item.title.is_empty() %}<h3>{{ item.title }}</h3>{% endif %}
+        {% if !item.link_url.is_empty() %}</a>{% endif %}
+        {% if !item.text_html.is_empty() %}<div class="pb-column-text post-body">{{ item.text_html|safe }}</div>{% endif %}
+    </div>
+    {% endfor %}
+</div>

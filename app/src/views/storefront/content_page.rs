@@ -21,6 +21,16 @@ pub struct ContentView {
     /// Rendered body HTML — see the template for why this one
     /// value is allowed through unescaped.
     pub body_html: String,
+    /// Whether the body is a builder block render: the
+    /// template then links the block stylesheet
+    /// (`css/blocks.css`), which pages without blocks
+    /// never load.
+    pub blocks_css: bool,
+    /// Per-item custom CSS (CMS_SPEC §10), render-ready:
+    /// breakout-neutralised by the controller; the
+    /// template emits it as one `<style>` element when
+    /// non-empty.
+    pub custom_css: String,
     /// 最終更新日 label (`YYYY年M月D日`); `None` on the admin
     /// preview, where the body has never been saved.
     pub updated_label: Option<String>,
@@ -39,6 +49,16 @@ pub struct LandingView {
     /// Rendered body HTML with embeds expanded — the same
     /// unescaped-block discipline as [`ContentView`].
     pub body_html: String,
+    /// Whether the body is a builder block render: the
+    /// template then links the block stylesheet
+    /// (`css/blocks.css`), which pages without blocks
+    /// never load.
+    pub blocks_css: bool,
+    /// Per-item custom CSS (CMS_SPEC §10), render-ready:
+    /// breakout-neutralised by the controller; the
+    /// template emits it as one `<style>` element when
+    /// non-empty.
+    pub custom_css: String,
     /// The resolved meta description (the page's own, else
     /// the shop default; the controller resolves the chain).
     pub meta_description: String,

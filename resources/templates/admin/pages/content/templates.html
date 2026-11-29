@@ -1,0 +1,33 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テンプレート{% endblock %}
+
+{% block adminpart %}
+<p class="admin-back"><a href="/admin/content">← ページに戻る</a></p>
+<div class="admin-page-head">
+    <h1 class="admin-h1">テンプレート</h1>
+    <a class="primary-button admin-new-button" href="/admin/content/templates/new">テンプレートを登録</a>
+</div>
+
+<p class="admin-note">テンプレートは、複数のページで使い回せるブロックの組み合わせです。ページにテンプレートを割り当てると、そのページではテンプレートのブロックが表示されます（ページ自身のブロックは残りますが使われません）。テンプレートを編集すると、割り当てたすべてのページに反映されます。使用中のテンプレートは削除できません。</p>
+
+{% if rows.is_empty() %}
+<p class="admin-empty">テンプレートはまだありません</p>
+{% else %}
+<div class="admin-table-scroll"><table class="admin-table">
+    <thead>
+        <tr><th>テンプレート名</th><th>使用中のページ</th><th>最終更新</th><th></th></tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td><a href="{{ row.edit_url }}">{{ row.name }}</a></td>
+            <td>{{ row.usage_count }}件</td>
+            <td>{{ row.updated_label }}</td>
+            <td><a href="{{ row.edit_url }}">編集</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

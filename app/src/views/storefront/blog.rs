@@ -71,6 +71,16 @@ pub struct BlogPostView {
     /// Rendered body HTML — see the template for why this
     /// one value is allowed through unescaped.
     pub body_html: String,
+    /// Whether the body is a builder block render: the
+    /// template then links the block stylesheet
+    /// (`css/blocks.css`), which posts without blocks
+    /// never load.
+    pub blocks_css: bool,
+    /// Per-item custom CSS (CMS_SPEC §10), render-ready:
+    /// breakout-neutralised by the controller; the
+    /// template emits it as one `<style>` element when
+    /// non-empty.
+    pub custom_css: String,
     /// The resolved meta description (post → excerpt →
     /// shop default; the controller resolves the chain).
     pub meta_description: String,

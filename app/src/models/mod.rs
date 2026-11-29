@@ -25,6 +25,7 @@ pub mod notice;
 pub mod notification_template;
 pub mod order;
 pub mod page_block;
+pub mod page_template;
 pub mod payment;
 pub mod pending_registration;
 pub mod points;
@@ -76,6 +77,7 @@ pub use notice::{Notice, NoticeCandidate};
 pub use notification_template::NotificationTemplate;
 pub use order::{Order, OrderLine, RecentOrder};
 pub use page_block::{FaqItem, PageBlock};
+pub use page_template::PageTemplate;
 pub use payment::{Payment, PaymentMethod, WebhookEvent};
 pub use pending_registration::PendingRegistration;
 pub use post::{

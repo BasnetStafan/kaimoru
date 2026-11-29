@@ -8,7 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
     <link rel="stylesheet" href="/static/css/style.css?v={{ header.asset_fingerprint }}">
     <link rel="stylesheet" href="/static/css/design.css?v={{ header.asset_fingerprint }}">
-    <title>{% block title %}{{ header.shop.top_page_title() }}{% endblock %}</title>
+    {% if !header.shop.theme_override_css().is_empty() %}<style>{{ header.shop.theme_override_css()|safe }}</style>
+    {% endif %}<title>{% block title %}{{ header.shop.top_page_title() }}{% endblock %}</title>
     {% block head %}{% endblock %}
 </head>
 <body>

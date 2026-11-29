@@ -1,6 +1,7 @@
 {% extends "storefront/layouts/base.html" %}
 
 {% block title %}{{ title }} | {{ header.shop.shop_name }}{% endblock %}
+{% block head %}{% if blocks_css %}<link rel="stylesheet" href="/static/css/blocks.css?v={{ header.asset_fingerprint }}">{% endif %}{% if !custom_css.is_empty() %}<style>{{ custom_css|safe }}</style>{% endif %}{% endblock %}
 {% block meta_description %}{{ meta_description }}{% endblock %}
 
 {% block homepart %}

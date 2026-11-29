@@ -2262,11 +2262,41 @@ document.addEventListener("change", (event) => {
 // Page builder block editor (CMS_SPEC §10): the shared
 // editor on the content-page and blog-post forms. The
 // server renders one fieldset per block (plus hidden
-// templates); this module clones, reorders and removes
-// fieldsets and serialises the list into the form's
-// hidden `blocks` field on every change. The server
-// re-validates the JSON at save — this is a convenience,
-// never the authority.
+// templates); this module clones, reorders (buttons and
+// drag), duplicates and removes fieldsets and serialises
+// the list into the form's hidden `blocks` field on every
+// change. The server re-validates the JSON at save — this
+// is a convenience, never the authority.
+//
+// The rail is Shopify-style: a list of compact rows, one
+// block's drill-in settings, or the add-block picker —
+// three views over the SAME fieldsets, switched by
+// show/hide only. A fieldset is never re-rendered, so an
+// edit cannot be lost by moving between views.
+//
+// On top of the rail: an editor header (item context,
+// undo/redo, the preview device toggle, full-screen, a
+// save button), per-block design presets and a four-way
+// visibility read into the serialised JSON, and an
+// undo/redo history of whole-list snapshots. Undo is the
+// one place fieldsets ARE rebuilt — from the snapshot,
+// through the same templates the add flow clones — and
+// the server still re-validates at save, so a restored
+// state can never slip past validation.
+//
+// The preview pane beside the list is fed with the
+// UNSAVED state: on every change (debounced) the module
+// posts the form's current values to the form's own
+// preview endpoint — the same endpoint and the same
+// values the preview button sends — and shows the answer
+// in the pane's iframe through `srcdoc`. srcdoc is what
+// keeps the site's CSP untouched: the preview document
+// has no response of its own to frame, so
+// `frame-ancestors 'none'` and `X-Frame-Options: DENY`
+// keep their full force on every real page. A srcdoc
+// document shares the embedding page's origin, so the
+// module can wire the preview's block wrappers directly:
+// clicking a block on either side selects it on both.
 (function () {
     // A compact combobox wiring for cloned fieldsets: the
     // main combobox module wires what exists at page load,
@@ -2336,6 +2366,17 @@ document.addEventListener("change", (event) => {
         syncInput();
     }
 
+    // The design presets' default values: a select still
+    // at its default writes nothing into the block's JSON,
+    // keeping an untouched block's stored shape identical
+    // to before design existed.
+    const DESIGN_DEFAULTS = {
+        bg: "none",
+        pad_top: "none",
+        pad_bottom: "none",
+        width: "contained",
+    };
+
     const FAQ_ITEM_HTML =
         '<label class="pb-editor-field">質問<input type="text" data-faq-question value=""></label>' +
         '<label class="pb-editor-field">回答（Markdown）<textarea data-faq-answer rows="3"></textarea></label>' +
@@ -2345,99 +2386,1034 @@ document.addEventListener("change", (event) => {
         const list = root.querySelector("[data-pb-list]");
         const json = root.querySelector("[data-pb-json]");
         const templates = root.querySelector(".pb-editor-templates");
-        if (!list || !json || !templates) {
+        const frame = root.querySelector("[data-pb-preview-frame]");
+        const detailBar = root.querySelector("[data-pb-detail-bar]");
+        const detailTitle = root.querySelector("[data-pb-detail-title]");
+        const pickerBar = root.querySelector("[data-pb-picker-bar]");
+        const picker = root.querySelector("[data-pb-picker]");
+        const stage = root.querySelector("[data-pb-preview-stage]");
+        const form = root.closest("form");
+        if (!list || !json || !templates || !form) {
             return;
         }
+        const previewButton = form.querySelector("[data-preview]");
+        const previewUrl = previewButton ? previewButton.dataset.preview : null;
+        const cards = () =>
+            Array.from(list.querySelectorAll(":scope > fieldset[data-block-type]"));
+        // A group's fieldset contains its children's
+        // fieldsets, so a block's own controls are the
+        // ones whose nearest fieldset is the block itself.
+        const own = (fs, selector) =>
+            Array.from(fs.querySelectorAll(selector)).filter(
+                (el) => el.closest("fieldset[data-block-type]") === fs
+            );
+        const ownOne = (fs, selector) => own(fs, selector)[0] || null;
         const field = (fieldset, name) => {
-            const el = fieldset.querySelector('[data-field="' + name + '"]');
+            const el = ownOne(fieldset, '[data-field="' + name + '"]');
             return el ? el.value : "";
         };
-        const serialize = () => {
-            const blocks = [];
-            list.querySelectorAll(":scope > fieldset[data-block-type]").forEach((fs) => {
-                const type = fs.dataset.blockType;
-                if (type === "hero") {
-                    blocks.push({
-                        type,
-                        headline: field(fs, "headline"),
-                        subtext: field(fs, "subtext"),
-                        image_path: field(fs, "image_path"),
-                        cta_label: field(fs, "cta_label"),
-                        cta_url: field(fs, "cta_url"),
+        const childCards = (fs) => {
+            const box = ownOne(fs, "[data-pb-children]");
+            return box
+                ? Array.from(
+                      box.querySelectorAll(":scope > fieldset[data-block-type]")
+                  )
+                : [];
+        };
+        // A block's path: its top-level index, dot-joined
+        // with the child index inside a group ("2.1") —
+        // the same addressing the preview wrappers carry.
+        const pathOf = (fs) => {
+            const parts = [];
+            let node = fs;
+            while (node && list.contains(node)) {
+                const parent = node.parentElement;
+                if (!parent) {
+                    break;
+                }
+                const siblings = Array.from(
+                    parent.querySelectorAll(":scope > fieldset[data-block-type]")
+                );
+                parts.unshift(siblings.indexOf(node));
+                const group = parent.closest("fieldset[data-block-type]");
+                node = group && list.contains(group) ? group : null;
+            }
+            return parts.join(".");
+        };
+        const fsAtPath = (path) => {
+            if (path === "" || path == null) {
+                return null;
+            }
+            const parts = String(path).split(".");
+            let fs = cards()[parseInt(parts[0], 10)];
+            for (let i = 1; i < parts.length && fs; i += 1) {
+                fs = childCards(fs)[parseInt(parts[i], 10)];
+            }
+            return fs || null;
+        };
+        const allFieldsets = () =>
+            Array.from(list.querySelectorAll("fieldset[data-block-type]"));
+
+        // --- live preview ------------------------------------------------
+        let previewTimer = null;
+        let previewSeq = 0;
+        let previewScroll = 0;
+        let selectedPath = "";
+        const markSelected = () => {
+            allFieldsets().forEach((fs) => {
+                fs.classList.toggle(
+                    "pb-block-selected",
+                    pathOf(fs) === selectedPath
+                );
+            });
+            const doc = frame ? frame.contentDocument : null;
+            if (doc) {
+                doc.querySelectorAll("[data-block-index]").forEach((wrap) => {
+                    wrap.classList.toggle(
+                        "pb-preview-block-selected",
+                        wrap.dataset.blockIndex === selectedPath
+                    );
+                });
+            }
+        };
+        const selectBlock = (path, scrollPreview, scrollCard) => {
+            selectedPath = path;
+            markSelected();
+            if (scrollPreview && frame && frame.contentDocument) {
+                const wrap = frame.contentDocument.querySelector(
+                    '[data-block-index="' + path + '"]'
+                );
+                if (wrap) {
+                    wrap.scrollIntoView({ block: "center" });
+                }
+            }
+            if (scrollCard) {
+                const card = fsAtPath(path);
+                if (card) {
+                    card.scrollIntoView({ block: "nearest" });
+                }
+            }
+            applyView();
+        };
+
+        // --- rail views --------------------------------------------------
+        let view = "list";
+        const applyView = () => {
+            root.classList.toggle("pb-view-list", view === "list");
+            root.classList.toggle("pb-view-detail", view === "detail");
+            root.classList.toggle("pb-view-picker", view === "picker");
+            if (detailBar) {
+                detailBar.hidden = view !== "detail";
+            }
+            if (pickerBar) {
+                pickerBar.hidden = view !== "picker";
+            }
+            if (picker) {
+                picker.hidden = view !== "picker";
+            }
+            allFieldsets().forEach((fs) => {
+                const path = pathOf(fs);
+                fs.classList.toggle(
+                    "pb-detail-active",
+                    view === "detail" && path === selectedPath
+                );
+                fs.classList.toggle(
+                    "pb-detail-ancestor",
+                    view === "detail" &&
+                        selectedPath.startsWith(path + ".")
+                );
+            });
+            if (view === "detail" && detailTitle) {
+                const active = fsAtPath(selectedPath);
+                const titleOf = (fs) => {
+                    const title = fs
+                        ? fs.querySelector(".pb-editor-block-title")
+                        : null;
+                    return title ? title.textContent : "";
+                };
+                let label = titleOf(active);
+                // A child's drill-in shows its breadcrumb:
+                // the group's name, then the child's.
+                if (active && selectedPath.includes(".")) {
+                    const parent = fsAtPath(
+                        selectedPath.split(".").slice(0, -1).join(".")
+                    );
+                    label = titleOf(parent) + " › " + label;
+                }
+                detailTitle.textContent = label;
+            }
+        };
+        const openDetail = (path, scrollPreview) => {
+            if (!fsAtPath(path)) {
+                return;
+            }
+            view = "detail";
+            selectBlock(path, scrollPreview, false);
+            if (detailBar) {
+                detailBar.scrollIntoView({ block: "nearest" });
+            }
+        };
+        // Back steps out one level: a child's drill-in
+        // returns to its group's drill-in, a top-level
+        // drill-in to the list.
+        const backOne = () => {
+            if (selectedPath.includes(".")) {
+                openDetail(selectedPath.split(".").slice(0, -1).join("."), false);
+                return;
+            }
+            view = "list";
+            applyView();
+            const card = fsAtPath(selectedPath);
+            if (card) {
+                card.scrollIntoView({ block: "nearest" });
+            }
+        };
+        // The picker's target: the top-level list, or one
+        // group's child list when a group's add-child
+        // button opened it (groups are filtered out of the
+        // cards then — containers never nest).
+        let pickerTarget = null;
+        const openPicker = (target) => {
+            pickerTarget = target || null;
+            view = "picker";
+            if (picker) {
+                picker
+                    .querySelectorAll("[data-pb-add-type]")
+                    .forEach((card) => {
+                        card.style.display =
+                            pickerTarget &&
+                            card.dataset.pbAddType === "group"
+                                ? "none"
+                                : "";
                     });
-                } else if (type === "rich_text") {
-                    blocks.push({ type, body: field(fs, "body") });
-                } else if (type === "image") {
-                    blocks.push({
-                        type,
-                        image_path: field(fs, "image_path"),
-                        caption: field(fs, "caption"),
-                        alt: field(fs, "alt"),
-                        link_url: field(fs, "link_url"),
-                    });
-                } else if (type === "image_text") {
-                    blocks.push({
-                        type,
-                        image_path: field(fs, "image_path"),
-                        headline: field(fs, "headline"),
-                        body: field(fs, "body"),
-                        image_side: field(fs, "image_side"),
-                    });
-                } else if (type === "product") {
-                    blocks.push({ type, product_id: parseInt(field(fs, "product_id"), 10) || 0 });
-                } else if (type === "category") {
-                    blocks.push({
-                        type,
-                        category_id: parseInt(field(fs, "category_id"), 10) || 0,
-                    });
-                } else if (type === "cta") {
-                    blocks.push({
-                        type,
-                        text: field(fs, "text"),
-                        button_label: field(fs, "button_label"),
-                        button_url: field(fs, "button_url"),
-                    });
-                } else if (type === "faq") {
-                    const items = [];
-                    fs.querySelectorAll("[data-faq-item]").forEach((item) => {
-                        items.push({
-                            question: item.querySelector("[data-faq-question]").value,
-                            answer: item.querySelector("[data-faq-answer]").value,
-                        });
-                    });
-                    blocks.push({ type, items });
-                } else if (type === "spacer") {
-                    blocks.push({ type, style: field(fs, "style") });
-                } else if (type === "html") {
-                    blocks.push({ type, html: field(fs, "html") });
+            }
+            applyView();
+            if (pickerBar) {
+                pickerBar.scrollIntoView({ block: "nearest" });
+            }
+        };
+        const backFromPicker = () => {
+            if (pickerTarget) {
+                const target = pickerTarget;
+                pickerTarget = null;
+                openDetail(pathOf(target), false);
+                return;
+            }
+            view = "list";
+            applyView();
+        };
+        // The preview device toggle: editor-side only — a
+        // width on the iframe's stage. The preview content
+        // and its endpoint do not change.
+        let currentDevice = "desktop";
+        // Device-limited blocks stay visible in the
+        // preview (the operator is editing them) but are
+        // dimmed + badged when they would not show on the
+        // current preview device — the marking is
+        // preview-only; the storefront hides them by CSS.
+        const applyDeviceMarks = () => {
+            const doc = frame ? frame.contentDocument : null;
+            if (!doc) {
+                return;
+            }
+            doc.querySelectorAll("[data-visibility]").forEach((wrap) => {
+                wrap.classList.toggle(
+                    "pb-preview-block-deviceoff",
+                    wrap.dataset.visibility !== currentDevice
+                );
+            });
+        };
+        const setDevice = (device) => {
+            currentDevice = device;
+            if (stage) {
+                stage.classList.toggle("pb-stage-mobile", device === "mobile");
+            }
+            root.querySelectorAll("[data-pb-device]").forEach((btn) => {
+                const active = btn.dataset.pbDevice === device;
+                btn.classList.toggle("is-active", active);
+                btn.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+            applyDeviceMarks();
+        };
+        const refreshPreview = () => {
+            if (!frame || !previewUrl) {
+                return;
+            }
+            // The same values the preview button posts: every
+            // hidden field of the form (the CSRF token, the
+            // form ticket and the blocks JSON among them)
+            // plus the visible title / body / format.
+            const params = new URLSearchParams();
+            form.querySelectorAll('input[type="hidden"]').forEach((input) => {
+                if (input.name) {
+                    params.set(input.name, input.value);
                 }
             });
+            const title =
+                form.querySelector('input[name="title"]') ||
+                form.querySelector('input[name="name"]');
+            params.set("title", title ? title.value : "");
+            const body = form.querySelector('textarea[name="body_md"]');
+            params.set("body_md", body ? body.value : "");
+            const format = form.querySelector('input[name="format"]:checked');
+            params.set("format", format ? format.value : "markdown");
+            const customCss = form.querySelector('textarea[name="custom_css"]');
+            params.set("custom_css", customCss ? customCss.value : "");
+            const seq = ++previewSeq;
+            fetch(previewUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: params.toString(),
+                credentials: "same-origin",
+            })
+                .then((res) => res.text())
+                .then((html) => {
+                    if (seq !== previewSeq) {
+                        return; // a newer edit already replaced this answer
+                    }
+                    if (frame.contentWindow) {
+                        previewScroll = frame.contentWindow.scrollY;
+                    }
+                    frame.srcdoc = html;
+                })
+                .catch(() => {
+                    // A failed preview keeps the last good
+                    // frame; the next edit retries.
+                });
+        };
+        const schedulePreview = () => {
+            window.clearTimeout(previewTimer);
+            previewTimer = window.setTimeout(refreshPreview, 600);
+        };
+        if (frame) {
+            frame.addEventListener("load", () => {
+                const doc = frame.contentDocument;
+                if (!doc) {
+                    return;
+                }
+                // Clicking a block in the preview selects its
+                // editor card. Navigation and the storefront
+                // scripts' own click handling stay out of the
+                // preview: the click is the selection gesture
+                // here, nothing else.
+                doc.querySelectorAll("[data-block-index]").forEach((wrap) => {
+                    wrap.addEventListener("click", (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openDetail(wrap.dataset.blockIndex, false);
+                    });
+                });
+                markSelected();
+                applyDeviceMarks();
+                if (frame.contentWindow) {
+                    frame.contentWindow.scrollTo(0, previewScroll);
+                }
+            });
+        }
+        form.addEventListener("input", schedulePreview);
+
+        // --- serialising ---------------------------------------------------
+        // The rail row's content hint follows the fields:
+        // the same rough rule the server renders initially
+        // (the block's own words — a headline, a caption,
+        // the picked item's name, the FAQ pair count).
+        const refreshHint = (fs) => {
+            const hint = fs.querySelector("[data-pb-hint]");
+            if (!hint) {
+                return;
+            }
+            const type = fs.dataset.blockType;
+            let text = "";
+            if (type === "hero" || type === "image_text") {
+                text = field(fs, "headline");
+            } else if (type === "rich_text") {
+                text = field(fs, "body")
+                    .split("\n")[0]
+                    .replace(/^[#>*\s]+/, "")
+                    .trim();
+            } else if (type === "image") {
+                text = field(fs, "caption") || field(fs, "alt");
+            } else if (type === "product" || type === "category") {
+                const name = type === "product" ? "product_id" : "category_id";
+                const select = fs.querySelector('[data-field="' + name + '"]');
+                const chosen = select
+                    ? Array.from(select.options).find(
+                          (o) => o.value !== "" && o.value === select.value
+                      )
+                    : null;
+                text = chosen ? chosen.textContent.trim() : "";
+            } else if (type === "cta") {
+                text = field(fs, "text");
+            } else if (type === "faq") {
+                text = fs.querySelectorAll("[data-faq-item]").length + "件の質問";
+            } else if (type === "spacer") {
+                text = field(fs, "style") === "divider" ? "区切り線" : "余白";
+            } else if (type === "html") {
+                text = field(fs, "html")
+                    .replace(/<[^>]*>/g, " ")
+                    .replace(/\s+/g, " ")
+                    .trim();
+            } else if (type === "slideshow") {
+                text =
+                    fs.querySelectorAll(
+                        "[data-slide-item]:not([data-slide-template])"
+                    ).length + "枚の画像";
+            } else if (type === "featured_product") {
+                const select = fs.querySelector('[data-field="product_id"]');
+                const chosen = select
+                    ? Array.from(select.options).find(
+                          (o) => o.value !== "" && o.value === select.value
+                      )
+                    : null;
+                text = chosen ? chosen.textContent.trim() : "";
+            } else if (type === "columns") {
+                const first = fs.querySelector(
+                    "[data-column-item]:not([data-column-template]) [data-column-title]"
+                );
+                text = first ? first.value : "";
+            } else if (type === "category_list") {
+                const names = [];
+                fs.querySelectorAll(
+                    "[data-catlist-item]:not([data-catlist-template])"
+                ).forEach((row) => {
+                    const select = row.querySelector('[data-field="category_id"]');
+                    const chosen = select
+                        ? Array.from(select.options).find(
+                              (o) => o.value !== "" && o.value === select.value
+                          )
+                        : null;
+                    if (chosen) {
+                        names.push(chosen.textContent.trim());
+                    }
+                });
+                text = names.join("、");
+            } else if (type === "group") {
+                text = childCards(fs).length + "件のブロック";
+            }
+            hint.textContent = text;
+        };
+        // One fieldset to its block object: the type's
+        // own fields, then the shared visibility/design
+        // tail. A group recurses into its child fieldsets
+        // — the stored JSON nests exactly as the rail does.
+        const serializeOne = (fs) => {
+            refreshHint(fs);
+            const type = fs.dataset.blockType;
+            const finish = (block) => {
+                const visibility = ownOne(fs, "[data-pb-visibility]");
+                if (visibility && visibility.value !== "all") {
+                    block.visibility = visibility.value;
+                }
+                const design = {};
+                own(fs, "[data-design]").forEach((sel) => {
+                    const key = sel.dataset.design;
+                    if (sel.value !== DESIGN_DEFAULTS[key]) {
+                        design[key] = sel.value;
+                    }
+                });
+                if (Object.keys(design).length > 0) {
+                    block.design = design;
+                }
+                return block;
+            };
+            if (type === "hero") {
+                return finish({
+                    type,
+                    headline: field(fs, "headline"),
+                    subtext: field(fs, "subtext"),
+                    image_path: field(fs, "image_path"),
+                    cta_label: field(fs, "cta_label"),
+                    cta_url: field(fs, "cta_url"),
+                });
+            } else if (type === "rich_text") {
+                return finish({ type, body: field(fs, "body") });
+            } else if (type === "image") {
+                return finish({
+                    type,
+                    image_path: field(fs, "image_path"),
+                    caption: field(fs, "caption"),
+                    alt: field(fs, "alt"),
+                    link_url: field(fs, "link_url"),
+                });
+            } else if (type === "image_text") {
+                return finish({
+                    type,
+                    image_path: field(fs, "image_path"),
+                    headline: field(fs, "headline"),
+                    body: field(fs, "body"),
+                    image_side: field(fs, "image_side"),
+                });
+            } else if (type === "product") {
+                return finish({ type, product_id: parseInt(field(fs, "product_id"), 10) || 0 });
+            } else if (type === "category") {
+                return finish({
+                    type,
+                    category_id: parseInt(field(fs, "category_id"), 10) || 0,
+                });
+            } else if (type === "cta") {
+                return finish({
+                    type,
+                    text: field(fs, "text"),
+                    button_label: field(fs, "button_label"),
+                    button_url: field(fs, "button_url"),
+                });
+            } else if (type === "faq") {
+                const items = [];
+                fs.querySelectorAll("[data-faq-item]").forEach((item) => {
+                    items.push({
+                        question: item.querySelector("[data-faq-question]").value,
+                        answer: item.querySelector("[data-faq-answer]").value,
+                    });
+                });
+                return finish({ type, items });
+            } else if (type === "spacer") {
+                return finish({ type, style: field(fs, "style") });
+            } else if (type === "html") {
+                return finish({ type, html: field(fs, "html") });
+            } else if (type === "slideshow") {
+                const slides = [];
+                fs.querySelectorAll(
+                    "[data-slide-item]:not([data-slide-template])"
+                ).forEach((row) => {
+                    slides.push({
+                        image_path: row.querySelector("[data-slide-image]").value,
+                        caption: row.querySelector("[data-slide-caption]").value,
+                    });
+                });
+                return finish({ type, slides });
+            } else if (type === "featured_product") {
+                return finish({
+                    type,
+                    product_id: parseInt(field(fs, "product_id"), 10) || 0,
+                    description: field(fs, "description"),
+                });
+            } else if (type === "columns") {
+                const items = [];
+                fs.querySelectorAll(
+                    "[data-column-item]:not([data-column-template])"
+                ).forEach((row) => {
+                    items.push({
+                        title: row.querySelector("[data-column-title]").value,
+                        text: row.querySelector("[data-column-text]").value,
+                        image_path: row.querySelector("[data-column-image]").value,
+                        link_url: row.querySelector("[data-column-link]").value,
+                    });
+                });
+                return finish({ type, items });
+            } else if (type === "category_list") {
+                const category_ids = [];
+                fs.querySelectorAll(
+                    "[data-catlist-item]:not([data-catlist-template])"
+                ).forEach((row) => {
+                    const select = row.querySelector('[data-field="category_id"]');
+                    category_ids.push(
+                        parseInt(select ? select.value : "", 10) || 0
+                    );
+                });
+                return finish({ type, category_ids });
+                } else if (type === "group") {
+                return finish({
+                    type,
+                    children: childCards(fs).map(serializeOne),
+                });
+            }
+            return finish({ type });
+        };
+        const serialize = () => {
+            const blocks = cards().map(serializeOne);
             json.value = JSON.stringify(blocks);
+            schedulePreview();
+            if (!restoring) {
+                scheduleHistory();
+            }
+            refreshMoveTargets();
         };
         root.addEventListener("input", serialize);
         root.addEventListener("change", serialize);
-        root.addEventListener("click", (event) => {
-            const addBtn = event.target.closest("[data-pb-add]");
-            if (addBtn) {
-                const picker = root.querySelector("[data-pb-type]");
-                const template = templates.querySelector(
-                    'fieldset[data-block-type="' + picker.value + '"]'
-                );
-                if (template) {
-                    const clone = template.cloneNode(true);
-                    clone.removeAttribute("hidden");
-                    clone.removeAttribute("data-block-template");
-                    list.appendChild(clone);
-                    clone.querySelectorAll("[data-combobox]").forEach(wireCombobox);
-                    serialize();
-                    clone.scrollIntoView({ block: "nearest" });
+
+        // A cloned fieldset's comboboxes carry the wiring of
+        // the original (a generated list, the enhanced mark):
+        // strip both and wire them fresh, so the clone's
+        // picker reads its own select.
+        const rewireComboboxes = (node) => {
+            node.querySelectorAll("[data-combobox]").forEach((wrap) => {
+                const generated = wrap.querySelector(".admin-combobox-list");
+                if (generated) {
+                    generated.remove();
                 }
+                wrap.classList.remove("is-enhanced");
+                wireCombobox(wrap);
+            });
+        };
+        const addFromTemplate = (type) => {
+            const template = templates.querySelector(
+                'fieldset[data-block-type="' + type + '"]'
+            );
+            if (!template) {
+                return;
+            }
+            const clone = template.cloneNode(true);
+            clone.removeAttribute("hidden");
+            clone.removeAttribute("data-block-template");
+            const box = pickerTarget
+                ? ownOne(pickerTarget, "[data-pb-children]")
+                : list;
+            if (!box) {
+                return;
+            }
+            box.appendChild(clone);
+            pickerTarget = null;
+            clone.querySelectorAll("[data-combobox]").forEach(wireCombobox);
+            serialize();
+            pushHistory();
+            openDetail(pathOf(clone), true);
+        };
+
+        // The level-move select on each leaf's drill-in:
+        // options rebuilt from the live list (top level,
+        // plus each group by its position). Groups carry
+        // no select — they cannot move into a group.
+        const refreshMoveTargets = () => {
+            const groups = cards().filter(
+                (fs) => fs.dataset.blockType === "group"
+            );
+            allFieldsets().forEach((fs) => {
+                const select = ownOne(fs, "[data-pb-move-target]");
+                if (!select) {
+                    return;
+                }
+                const parentGroup = fs.parentElement
+                    ? fs.parentElement.closest("fieldset[data-block-type]")
+                    : null;
+                // The rebuild must not clobber a choice the
+                // operator just made: serialise runs on the
+                // same change event BEFORE the move handler
+                // reads the select, so the picked value is
+                // carried across the rebuild and the handler
+                // still sees it.
+                const picked = select.value;
+                select.innerHTML = "";
+                const placeholder = document.createElement("option");
+                placeholder.value = "";
+                placeholder.textContent = "移動先を選ぶ";
+                select.appendChild(placeholder);
+                if (parentGroup) {
+                    const top = document.createElement("option");
+                    top.value = "top";
+                    top.textContent = "トップレベル";
+                    select.appendChild(top);
+                }
+                groups.forEach((group) => {
+                    if (group === fs || group === parentGroup) {
+                        return;
+                    }
+                    const option = document.createElement("option");
+                    option.value = "g" + cards().indexOf(group);
+                    option.textContent =
+                        "グループ" + (cards().indexOf(group) + 1);
+                    select.appendChild(option);
+                });
+                select.value = Array.from(select.options).some(
+                    (option) => option.value === picked
+                )
+                    ? picked
+                    : "";
+            });
+        };
+
+        // --- undo / redo ---------------------------------------------------
+        // The history is a stack of whole-list snapshots
+        // (the hidden field's JSON). Mutations push through
+        // serialize's debounce for typing and immediately
+        // for structural actions; undo rebuilds the
+        // fieldsets from the snapshot through the same
+        // templates the add flow clones, then re-serialises
+        // — the restored state is exactly what the form
+        // would submit, and the server validates it at save
+        // as always.
+        let history = [];
+        let historyIndex = -1;
+        let restoring = false;
+        let historyTimer = null;
+        const undoButton = root.querySelector("[data-pb-undo]");
+        const redoButton = root.querySelector("[data-pb-redo]");
+        const syncHistoryButtons = () => {
+            if (undoButton) {
+                undoButton.disabled = historyIndex <= 0;
+            }
+            if (redoButton) {
+                redoButton.disabled = historyIndex >= history.length - 1;
+            }
+        };
+        const pushHistory = () => {
+            if (restoring) {
+                return;
+            }
+            const snapshot = json.value;
+            if (historyIndex >= 0 && history[historyIndex] === snapshot) {
+                syncHistoryButtons();
+                return;
+            }
+            history = history.slice(0, historyIndex + 1);
+            history.push(snapshot);
+            if (history.length > 50) {
+                history.shift();
+            }
+            historyIndex = history.length - 1;
+            syncHistoryButtons();
+        };
+        const scheduleHistory = () => {
+            window.clearTimeout(historyTimer);
+            historyTimer = window.setTimeout(pushHistory, 800);
+        };
+        const setField = (fs, name, value) => {
+            const el = ownOne(fs, '[data-field="' + name + '"]');
+            if (el) {
+                el.value = value == null ? "" : String(value);
+            }
+        };
+        const syncVisibility = (fs) => {
+            const select = ownOne(fs, "[data-pb-visibility]");
+            if (!select) {
+                return;
+            }
+            const labels = {
+                none: "非表示",
+                desktop: "PCのみ",
+                mobile: "モバイルのみ",
+            };
+            fs.classList.toggle(
+                "pb-editor-block-hidden",
+                select.value === "none"
+            );
+            const badge = ownOne(fs, "[data-pb-hidden-badge]");
+            if (badge) {
+                badge.textContent = labels[select.value] || "";
+                badge.hidden = select.value === "all";
+            }
+        };
+        const cloneRow = (container, templateSelector) => {
+            const templateRow = container
+                ? container.querySelector(templateSelector)
+                : null;
+            if (!templateRow) {
+                return null;
+            }
+            const row = templateRow.cloneNode(true);
+            row.hidden = false;
+            row.removeAttribute("data-slide-template");
+            row.removeAttribute("data-column-template");
+            row.removeAttribute("data-catlist-template");
+            container.appendChild(row);
+            return row;
+        };
+        const fillRows = (fs, containerSel, rowSel, templateSel, items, fill) => {
+            const container = fs.querySelector(containerSel);
+            if (!container) {
+                return;
+            }
+            container.querySelectorAll(rowSel).forEach((row) => row.remove());
+            items.forEach((item) => {
+                const row = cloneRow(container, templateSel);
+                if (row) {
+                    fill(row, item);
+                }
+            });
+        };
+        const fillFieldset = (fs, block) => {
+            const type = block.type;
+            if (type === "hero") {
+                setField(fs, "headline", block.headline);
+                setField(fs, "subtext", block.subtext);
+                setField(fs, "image_path", block.image_path);
+                setField(fs, "cta_label", block.cta_label);
+                setField(fs, "cta_url", block.cta_url);
+            } else if (type === "rich_text") {
+                setField(fs, "body", block.body);
+            } else if (type === "image") {
+                setField(fs, "image_path", block.image_path);
+                setField(fs, "caption", block.caption);
+                setField(fs, "alt", block.alt);
+                setField(fs, "link_url", block.link_url);
+            } else if (type === "image_text") {
+                setField(fs, "image_path", block.image_path);
+                setField(fs, "headline", block.headline);
+                setField(fs, "body", block.body);
+                setField(fs, "image_side", block.image_side || "left");
+            } else if (type === "product") {
+                setField(fs, "product_id", block.product_id);
+            } else if (type === "category") {
+                setField(fs, "category_id", block.category_id);
+            } else if (type === "cta") {
+                setField(fs, "text", block.text);
+                setField(fs, "button_label", block.button_label);
+                setField(fs, "button_url", block.button_url);
+            } else if (type === "faq") {
+                const container = fs.querySelector("[data-faq-items]");
+                if (container) {
+                    container.innerHTML = "";
+                    (block.items || []).forEach((item) => {
+                        const row = document.createElement("div");
+                        row.className = "pb-faq-item-edit";
+                        row.setAttribute("data-faq-item", "");
+                        row.innerHTML = FAQ_ITEM_HTML;
+                        row.querySelector("[data-faq-question]").value =
+                            item.question || "";
+                        row.querySelector("[data-faq-answer]").value =
+                            item.answer || "";
+                        container.appendChild(row);
+                    });
+                }
+            } else if (type === "spacer") {
+                setField(fs, "style", block.style || "space");
+            } else if (type === "html") {
+                setField(fs, "html", block.html);
+            } else if (type === "slideshow") {
+                fillRows(
+                    fs,
+                    "[data-slide-items]",
+                    "[data-slide-item]:not([data-slide-template])",
+                    "[data-slide-template]",
+                    block.slides || [],
+                    (row, slide) => {
+                        row.querySelector("[data-slide-image]").value =
+                            slide.image_path || "";
+                        row.querySelector("[data-slide-caption]").value =
+                            slide.caption || "";
+                    }
+                );
+            } else if (type === "featured_product") {
+                setField(fs, "product_id", block.product_id);
+                setField(fs, "description", block.description);
+            } else if (type === "columns") {
+                fillRows(
+                    fs,
+                    "[data-column-items]",
+                    "[data-column-item]:not([data-column-template])",
+                    "[data-column-template]",
+                    block.items || [],
+                    (row, item) => {
+                        row.querySelector("[data-column-title]").value =
+                            item.title || "";
+                        row.querySelector("[data-column-text]").value =
+                            item.text || "";
+                        row.querySelector("[data-column-image]").value =
+                            item.image_path || "";
+                        row.querySelector("[data-column-link]").value =
+                            item.link_url || "";
+                    }
+                );
+            } else if (type === "category_list") {
+                fillRows(
+                    fs,
+                    "[data-catlist-items]",
+                    "[data-catlist-item]:not([data-catlist-template])",
+                    "[data-catlist-template]",
+                    block.category_ids || [],
+                    (row, id) => {
+                        const select = row.querySelector(
+                            '[data-field="category_id"]'
+                        );
+                        if (select) {
+                            select.value = String(id);
+                        }
+                    }
+                );
+            } else if (type === "group") {
+                const box = ownOne(fs, "[data-pb-children]");
+                if (box) {
+                    box.innerHTML = "";
+                    (block.children || []).forEach((child) => {
+                        const childFs = buildFieldset(child);
+                        if (childFs) {
+                            box.appendChild(childFs);
+                        }
+                    });
+                }
+            }
+            const visibility = ownOne(fs, "[data-pb-visibility]");
+            if (visibility) {
+                visibility.value = block.visibility || "all";
+                syncVisibility(fs);
+            }
+            own(fs, "[data-design]").forEach((sel) => {
+                const key = sel.dataset.design;
+                sel.value =
+                    (block.design && block.design[key]) || DESIGN_DEFAULTS[key];
+            });
+            rewireComboboxes(fs);
+            refreshHint(fs);
+        };
+        const buildFieldset = (block) => {
+            const template = templates.querySelector(
+                'fieldset[data-block-type="' + block.type + '"]'
+            );
+            if (!template) {
+                return null;
+            }
+            const clone = template.cloneNode(true);
+            clone.removeAttribute("hidden");
+            clone.removeAttribute("data-block-template");
+            fillFieldset(clone, block);
+            return clone;
+        };
+        const restoreSnapshot = (snapshot) => {
+            restoring = true;
+            let blocks = [];
+            try {
+                blocks = JSON.parse(snapshot || "[]");
+            } catch (ignored) {
+                blocks = [];
+            }
+            list.innerHTML = "";
+            blocks.forEach((block) => {
+                const fs = buildFieldset(block);
+                if (fs) {
+                    list.appendChild(fs);
+                }
+            });
+            selectedPath = "";
+            view = "list";
+            applyView();
+            restoring = false;
+            serialize();
+            syncHistoryButtons();
+            // The rebuild fires no input events of its
+            // own: tell the form (the unsaved-changes
+            // guard and the preview scheduler listen
+            // there) that the state changed.
+            form.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        const undo = () => {
+            if (historyIndex > 0) {
+                historyIndex -= 1;
+                restoreSnapshot(history[historyIndex]);
+            }
+        };
+        const redo = () => {
+            if (historyIndex < history.length - 1) {
+                historyIndex += 1;
+                restoreSnapshot(history[historyIndex]);
+            }
+        };
+        root.addEventListener("keydown", (event) => {
+            if (!(event.ctrlKey || event.metaKey)) {
+                return;
+            }
+            const key = event.key.toLowerCase();
+            if (key === "z" && !event.shiftKey) {
+                event.preventDefault();
+                undo();
+            } else if ((key === "z" && event.shiftKey) || key === "y") {
+                event.preventDefault();
+                redo();
+            }
+        });
+
+        // --- full-screen mode ----------------------------------------------
+        const fullscreenButton = root.querySelector("[data-pb-fullscreen]");
+        const exitFullscreenButton = root.querySelector(
+            "[data-pb-exit-fullscreen]"
+        );
+        const setFullscreen = (on) => {
+            root.classList.toggle("pb-editor-fullscreen", on);
+            if (fullscreenButton) {
+                fullscreenButton.hidden = on;
+            }
+            if (exitFullscreenButton) {
+                exitFullscreenButton.hidden = !on;
+            }
+        };
+        document.addEventListener("keydown", (event) => {
+            if (
+                event.key === "Escape" &&
+                root.classList.contains("pb-editor-fullscreen")
+            ) {
+                setFullscreen(false);
+            }
+        });
+
+        // The header's item title follows the form's title
+        // field as it is typed.
+        const titleInput =
+            form.querySelector('input[name="title"]') ||
+            form.querySelector('input[name="name"]');
+        const itemTitle = root.querySelector("[data-pb-item-title]");
+        if (titleInput && itemTitle) {
+            titleInput.addEventListener("input", () => {
+                itemTitle.textContent = titleInput.value;
+            });
+        }
+
+        root.addEventListener("click", (event) => {
+            const openBtn = event.target.closest("[data-pb-open]");
+            if (openBtn) {
+                const fs = openBtn.closest("fieldset[data-block-type]");
+                if (fs && list.contains(fs)) {
+                    openDetail(pathOf(fs), true);
+                }
+                return;
+            }
+            if (event.target.closest("[data-pb-back]")) {
+                backOne();
+                return;
+            }
+            if (event.target.closest("[data-pb-back-picker]")) {
+                backFromPicker();
+                return;
+            }
+            if (event.target.closest("[data-pb-open-picker]")) {
+                openPicker(null);
+                return;
+            }
+            const addChildBtn = event.target.closest("[data-pb-add-child]");
+            if (addChildBtn) {
+                const fs = addChildBtn.closest("fieldset[data-block-type]");
+                if (fs) {
+                    openPicker(fs);
+                }
+                return;
+            }
+            const deviceBtn = event.target.closest("[data-pb-device]");
+            if (deviceBtn) {
+                setDevice(deviceBtn.dataset.pbDevice);
+                return;
+            }
+            const addCard = event.target.closest("[data-pb-add-type]");
+            if (addCard) {
+                addFromTemplate(addCard.dataset.pbAddType);
+                return;
+            }
+            const dupBtn = event.target.closest("[data-pb-duplicate]");
+            if (dupBtn) {
+                const fs = dupBtn.closest("fieldset[data-block-type]");
+                const clone = fs.cloneNode(true);
+                clone.removeAttribute("draggable");
+                clone.classList.remove("pb-block-selected");
+                fs.after(clone);
+                rewireComboboxes(clone);
+                serialize();
+                pushHistory();
+                openDetail(pathOf(clone), true);
                 return;
             }
             const removeBtn = event.target.closest("[data-pb-remove]");
             if (removeBtn) {
-                removeBtn.closest("fieldset[data-block-type]").remove();
+                const fs = removeBtn.closest("fieldset[data-block-type]");
+                const path = pathOf(fs);
+                const parentPath = path.includes(".")
+                    ? path.split(".").slice(0, -1).join(".")
+                    : "";
+                fs.remove();
                 serialize();
+                pushHistory();
+                if (parentPath && fsAtPath(parentPath)) {
+                    openDetail(parentPath, false);
+                } else {
+                    selectedPath = "";
+                    view = "list";
+                    applyView();
+                }
                 return;
             }
             const moveBtn = event.target.closest("[data-pb-move]");
@@ -2450,6 +3426,78 @@ document.addEventListener("change", (event) => {
                     fs.parentNode.insertBefore(fs.nextElementSibling, fs);
                 }
                 serialize();
+                pushHistory();
+                selectBlock(pathOf(fs), true, false);
+                return;
+            }
+            if (event.target.closest("[data-pb-undo]")) {
+                undo();
+                return;
+            }
+            if (event.target.closest("[data-pb-redo]")) {
+                redo();
+                return;
+            }
+            if (event.target.closest("[data-pb-fullscreen]")) {
+                setFullscreen(true);
+                return;
+            }
+            if (event.target.closest("[data-pb-exit-fullscreen]")) {
+                setFullscreen(false);
+                return;
+            }
+            const slideAdd = event.target.closest("[data-slide-add]");
+            if (slideAdd) {
+                const container = slideAdd
+                    .closest("fieldset[data-block-type]")
+                    .querySelector("[data-slide-items]");
+                cloneRow(container, "[data-slide-template]");
+                serialize();
+                pushHistory();
+                return;
+            }
+            const slideRemove = event.target.closest("[data-slide-remove]");
+            if (slideRemove) {
+                slideRemove.closest("[data-slide-item]").remove();
+                serialize();
+                pushHistory();
+                return;
+            }
+            const columnAdd = event.target.closest("[data-column-add]");
+            if (columnAdd) {
+                const container = columnAdd
+                    .closest("fieldset[data-block-type]")
+                    .querySelector("[data-column-items]");
+                cloneRow(container, "[data-column-template]");
+                serialize();
+                pushHistory();
+                return;
+            }
+            const columnRemove = event.target.closest("[data-column-remove]");
+            if (columnRemove) {
+                columnRemove.closest("[data-column-item]").remove();
+                serialize();
+                pushHistory();
+                return;
+            }
+            const catlistAdd = event.target.closest("[data-catlist-add]");
+            if (catlistAdd) {
+                const container = catlistAdd
+                    .closest("fieldset[data-block-type]")
+                    .querySelector("[data-catlist-items]");
+                const row = cloneRow(container, "[data-catlist-template]");
+                if (row) {
+                    rewireComboboxes(row);
+                }
+                serialize();
+                pushHistory();
+                return;
+            }
+            const catlistRemove = event.target.closest("[data-catlist-remove]");
+            if (catlistRemove) {
+                catlistRemove.closest("[data-catlist-item]").remove();
+                serialize();
+                pushHistory();
                 return;
             }
             const faqAdd = event.target.closest("[data-faq-add]");
@@ -2463,14 +3511,178 @@ document.addEventListener("change", (event) => {
                 item.innerHTML = FAQ_ITEM_HTML;
                 items.appendChild(item);
                 serialize();
+                pushHistory();
                 return;
             }
             const faqRemove = event.target.closest("[data-faq-remove]");
             if (faqRemove) {
                 faqRemove.closest("[data-faq-item]").remove();
                 serialize();
+                pushHistory();
             }
         });
+
+        // The visibility select's visible state: a `none`
+        // block's card dims and the rail badge follows the
+        // choice. (Serialising reads the select itself,
+        // through the change listener.)
+        root.addEventListener("change", (event) => {
+            const select = event.target.closest("[data-pb-visibility]");
+            if (select) {
+                syncVisibility(select.closest("fieldset[data-block-type]"));
+                return;
+            }
+            const moveSelect = event.target.closest("[data-pb-move-target]");
+            if (moveSelect && moveSelect.value) {
+                const fs = moveSelect.closest("fieldset[data-block-type]");
+                const target = moveSelect.value;
+                if (target === "top") {
+                    list.appendChild(fs);
+                } else if (target.startsWith("g")) {
+                    const group = cards()[parseInt(target.slice(1), 10)];
+                    const box = group
+                        ? ownOne(group, "[data-pb-children]")
+                        : null;
+                    if (box) {
+                        box.appendChild(fs);
+                    }
+                }
+                moveSelect.value = "";
+                serialize();
+                pushHistory();
+                openDetail(pathOf(fs), false);
+            }
+        });
+
+        // Selection follows the operator: a click or a focus
+        // inside a card selects it and scrolls the preview
+        // to the same block.
+        list.addEventListener("click", (event) => {
+            const fs = event.target.closest("fieldset[data-block-type]");
+            if (fs) {
+                selectBlock(pathOf(fs), true, false);
+            }
+        });
+        list.addEventListener("focusin", (event) => {
+            const fs = event.target.closest("fieldset[data-block-type]");
+            if (fs) {
+                selectBlock(pathOf(fs), false, false);
+            }
+        });
+
+        // --- drag and drop -------------------------------------------------
+        // Only the handle arms dragging, so text selection
+        // and the fields stay usable; the up/down buttons
+        // remain the fallback for keyboard and touch.
+        let dragCard = null;
+        const clearDropMarks = () => {
+            list
+                .querySelectorAll(".pb-drop-before, .pb-drop-after")
+                .forEach((el) => el.classList.remove("pb-drop-before", "pb-drop-after"));
+        };
+        list.addEventListener("mousedown", (event) => {
+            const handle = event.target.closest("[data-pb-drag]");
+            if (handle) {
+                handle.closest("fieldset[data-block-type]").draggable = true;
+            }
+        });
+        document.addEventListener("mouseup", () => {
+            if (!dragCard) {
+                allFieldsets().forEach((fs) => {
+                    fs.draggable = false;
+                });
+            }
+        });
+        list.addEventListener("dragstart", (event) => {
+            const fs = event.target.closest("fieldset[data-block-type]");
+            if (!fs || !fs.draggable) {
+                return;
+            }
+            dragCard = fs;
+            fs.classList.add("pb-dragging");
+            event.dataTransfer.effectAllowed = "move";
+            try {
+                event.dataTransfer.setData("text/plain", "pb-block");
+            } catch (ignored) {
+                // Some engines demand a data payload, some
+                // refuse one; either way the drag proceeds.
+            }
+        });
+        list.addEventListener("dragover", (event) => {
+            if (!dragCard) {
+                return;
+            }
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            clearDropMarks();
+            const fs = event.target.closest("fieldset[data-block-type]");
+            if (!fs || fs === dragCard) {
+                return;
+            }
+            if (fs.parentNode !== dragCard.parentNode) {
+                return; // same-level drag only: no cross-level drops
+            }
+            const rect = fs.getBoundingClientRect();
+            const after = event.clientY - rect.top > rect.height / 2;
+            fs.classList.add(after ? "pb-drop-after" : "pb-drop-before");
+        });
+        list.addEventListener("drop", (event) => {
+            if (!dragCard) {
+                return;
+            }
+            event.preventDefault();
+            const fs = event.target.closest("fieldset[data-block-type]");
+            let moved = false;
+            if (fs && fs !== dragCard && fs.parentNode === dragCard.parentNode) {
+                const rect = fs.getBoundingClientRect();
+                const after = event.clientY - rect.top > rect.height / 2;
+                if (after) {
+                    fs.parentNode.insertBefore(dragCard, fs.nextSibling);
+                } else {
+                    fs.parentNode.insertBefore(dragCard, fs);
+                }
+                moved = true;
+            }
+            if (moved) {
+                serialize();
+                pushHistory();
+                selectBlock(pathOf(dragCard), true, false);
+            }
+        });
+        list.addEventListener("dragend", () => {
+            if (dragCard) {
+                dragCard.classList.remove("pb-dragging");
+                dragCard.draggable = false;
+                dragCard = null;
+            }
+            clearDropMarks();
+        });
+
+        applyView();
         serialize();
+        pushHistory();
+        refreshPreview();
     });
 })();
+
+
+// Page template unassign (CMS_SPEC §10): the notice's
+// 解除 button clears the form's template select and
+// submits the same form — unassigning is an ordinary
+// save of the page with no template, so the ticket,
+// validation and revision snapshot all apply as usual.
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-pb-unassign-template]");
+    if (!button) {
+        return;
+    }
+    const form = button.closest("form");
+    if (!form) {
+        return;
+    }
+    const select = form.querySelector('select[name="template_id"]');
+    if (select) {
+        select.value = "";
+    }
+    form.requestSubmit();
+});

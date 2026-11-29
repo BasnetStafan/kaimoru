@@ -96,6 +96,8 @@ pub struct PostFormView {
     pub block_editor: crate::views::admin::block_editor::BlockEditorData,
     /// Blocks field error.
     pub blocks_error: Option<String>,
+    /// Custom CSS field error.
+    pub custom_css_error: Option<String>,
     /// Slug field error.
     pub slug_error: Option<String>,
     /// Title field error.
@@ -164,6 +166,7 @@ impl PostFormView {
             cover_error: None,
             block_editor: crate::views::admin::block_editor::BlockEditorData::empty(),
             blocks_error: None,
+            custom_css_error: None,
         }
     }
 }

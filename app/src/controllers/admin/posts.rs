@@ -203,6 +203,7 @@ async fn parse_form(mut multipart: Multipart) -> Result<ParsedForm, Box<Response
                     "status" => input.status = value,
                     "published_at" => input.published_at = value,
                     "blocks" => input.blocks = value,
+                    "custom_css" => input.custom_css = value,
                     "clear_cover" => {
                         if value == "1" && matches!(cover, CoverAction::Keep) {
                             cover = CoverAction::Clear;
@@ -468,9 +469,16 @@ pub struct PreviewForm {
     #[serde(default)]
     cover_image_path: String,
     /// Builder blocks JSON from the editor's hidden field:
-    /// a preview with valid blocks renders them.
+    /// a preview with valid blocks renders them through
+    /// the preview render (hidden blocks marked); an
+    /// invalid payload answers the error note, never a
+    /// failure.
     #[serde(default)]
     blocks: String,
+    /// Unsaved custom CSS: the preview emits it like the
+    /// published post will (breakout-neutralised).
+    #[serde(default)]
+    custom_css: String,
 }
 
 /// The format of a form that carries none: Markdown.
@@ -488,14 +496,14 @@ pub async fn preview(
     Form(form): Form<PreviewForm>,
 ) -> Response {
     let header = crate::controllers::storefront::header_for(&pool, &session, false).await;
-    // Builder blocks, when the editor carries valid ones,
-    // preview as the blocks — the published render.
-    let preview_blocks = crate::models::page_block::parse_blocks(&form.blocks)
-        .ok()
-        .and_then(|list| crate::models::page_block::validate_blocks(&list).ok())
-        .filter(|list| !list.is_empty());
-    let body_html = if let Some(blocks) = preview_blocks {
-        crate::services::page_block_service::render(&pool, &blocks).await
+    // Builder blocks, when the editor carries any, decide
+    // the preview body through the shared resolver: the
+    // preview render for a valid list, the error note for
+    // an invalid one.
+    let (body_html, blocks_css) = if let Some(preview) =
+        crate::services::page_block_service::preview_body(&pool, &form.blocks).await
+    {
+        (preview.html, preview.renders_blocks)
     } else {
         let rendered = if form.format == "html" {
             crate::util::html_sanitize::sanitize_html(&form.body_md)
@@ -506,7 +514,8 @@ pub async fn preview(
         // the unsaved body expand to their cards, exactly as
         // the published page will show them.
         let marked = crate::util::shortcode::mark_embeds(&rendered);
-        crate::services::blog_service::expand_embeds(&pool, &marked).await
+        let html = crate::services::blog_service::expand_embeds(&pool, &marked).await;
+        (html, false)
     };
     let cover = {
         let path = form.cover_image_path.trim();
@@ -529,6 +538,8 @@ pub async fn preview(
         category_url: None,
         cover_image_path: cover,
         body_html,
+        blocks_css,
+        custom_css: crate::util::custom_css::style_safe(&form.custom_css),
         meta_description,
     });
     response
@@ -694,6 +705,7 @@ async fn form_with_errors(
         view.block_editor = block_editor_data(pool, &blocks_json).await;
     }
     view.blocks_error = field_error(errors, "blocks");
+    view.custom_css_error = field_error(errors, "custom_css");
     view.slug_error = field_error(errors, "slug");
     view.title_error = field_error(errors, "title");
     view.body_error = field_error(errors, "body_md");

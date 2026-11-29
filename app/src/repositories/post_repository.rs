@@ -19,8 +19,9 @@ pub const REVISION_CAP: i64 = 50;
 
 /// The post column set, bound once so every read agrees
 /// about the shape.
-const POST_COLUMNS: &str = "id, slug, title, body_md, format, excerpt, blocks, meta_description, \
-    cover_image_path, category_id, author_admin_id, status, published_at, created_at, updated_at";
+const POST_COLUMNS: &str = "id, slug, title, body_md, format, excerpt, blocks, custom_css, \
+    meta_description, cover_image_path, category_id, author_admin_id, status, published_at, \
+    created_at, updated_at";
 
 /// The post column set with the `posts` alias, for the
 /// admin list read: bare `id` / `slug` would be ambiguous
@@ -37,6 +38,7 @@ const POST_COLUMNS: &str = "id, slug, title, body_md, format, excerpt, blocks, m
 const POST_COLUMNS_P_SUMMARY: &str = "p.id, p.slug, p.title, \
     CASE WHEN p.excerpt = '' THEN p.body_md ELSE '' END AS body_md, p.format, p.excerpt, \
     CASE WHEN p.excerpt = '' THEN p.blocks ELSE '[]' END AS blocks, \
+    '' AS custom_css, \
     p.meta_description, p.cover_image_path, p.category_id, p.author_admin_id, p.status, \
     p.published_at, p.created_at, p.updated_at";
 
@@ -48,8 +50,8 @@ const LIVE_WHERE: &str =
 /// The storefront read shape: the post plus its category's
 /// name and slug and its author's display name.
 const VIEW_COLUMNS: &str = "p.id, p.slug, p.title, p.body_md, p.format, p.excerpt, \
-    p.blocks, p.meta_description, p.cover_image_path, p.category_id, p.author_admin_id, p.status, \
-    p.published_at, p.created_at, p.updated_at, \
+    p.blocks, p.custom_css, p.meta_description, p.cover_image_path, p.category_id, \
+    p.author_admin_id, p.status, p.published_at, p.created_at, p.updated_at, \
     c.name AS category_name, c.slug AS category_slug, a.display_name AS author_name";
 
 /// The summary variant of [`VIEW_COLUMNS`] for the list
@@ -60,6 +62,7 @@ const VIEW_COLUMNS: &str = "p.id, p.slug, p.title, p.body_md, p.format, p.excerp
 const VIEW_COLUMNS_SUMMARY: &str = "p.id, p.slug, p.title, \
     CASE WHEN p.excerpt = '' THEN p.body_md ELSE '' END AS body_md, p.format, p.excerpt, \
     CASE WHEN p.excerpt = '' THEN p.blocks ELSE '[]' END AS blocks, \
+    '' AS custom_css, \
     p.meta_description, p.cover_image_path, p.category_id, p.author_admin_id, p.status, \
     p.published_at, p.created_at, p.updated_at, \
     c.name AS category_name, c.slug AS category_slug, a.display_name AS author_name";
@@ -243,8 +246,8 @@ pub async fn insert(
 ) -> Result<i64, AppError> {
     let row: (i64,) = sqlx::query_as(
         "INSERT INTO posts (slug, title, body_md, format, excerpt, blocks, meta_description, \
-                cover_image_path, category_id, author_admin_id, status, published_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id",
+                cover_image_path, category_id, author_admin_id, status, published_at, custom_css) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id",
     )
     .bind(post.slug)
     .bind(post.title)
@@ -258,6 +261,7 @@ pub async fn insert(
     .bind(post.author_admin_id)
     .bind(post.status)
     .bind(post.published_at)
+    .bind(post.custom_css)
     .fetch_one(&mut **tx)
     .await
     .map_err(|e| AppError::db("insert post", e))?;
@@ -299,11 +303,12 @@ pub async fn update(
     status: &str,
     published_at: Option<chrono::DateTime<chrono::Utc>>,
     blocks: &str,
+    custom_css: &str,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE posts SET title = $1, body_md = $2, format = $3, excerpt = $4, \
                 meta_description = $5, cover_image_path = $6, category_id = $7, \
-                status = $8, published_at = $9, blocks = $11 \
+                status = $8, published_at = $9, blocks = $11, custom_css = $12 \
          WHERE id = $10",
     )
     .bind(title)
@@ -317,6 +322,7 @@ pub async fn update(
     .bind(published_at)
     .bind(id)
     .bind(blocks)
+    .bind(custom_css)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("update post", e))?;
@@ -337,10 +343,11 @@ pub async fn update_words(
     excerpt: &str,
     meta_description: &str,
     blocks: &str,
+    custom_css: &str,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE posts SET title = $1, body_md = $2, format = $3, excerpt = $4, \
-                meta_description = $5, blocks = $7 \
+                meta_description = $5, blocks = $7, custom_css = $8 \
          WHERE id = $6",
     )
     .bind(title)
@@ -350,6 +357,7 @@ pub async fn update_words(
     .bind(meta_description)
     .bind(id)
     .bind(blocks)
+    .bind(custom_css)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("restore post words", e))?;
@@ -380,8 +388,9 @@ pub async fn insert_revision(
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO post_revisions \
-         (post_id, title, body_md, format, meta_description, excerpt, blocks, edited_by) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+         (post_id, title, body_md, format, meta_description, excerpt, blocks, edited_by, \
+          custom_css) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind(post.id)
     .bind(&post.title)
@@ -391,6 +400,7 @@ pub async fn insert_revision(
     .bind(&post.excerpt)
     .bind(&post.blocks)
     .bind(edited_by)
+    .bind(&post.custom_css)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("insert post revision", e))?;
@@ -424,7 +434,7 @@ pub async fn list_revisions(
 ) -> Result<Vec<PostRevisionSummary>, AppError> {
     sqlx::query_as::<_, PostRevisionSummary>(
         "SELECT r.id, r.post_id, r.title, r.body_md, r.format, r.meta_description, r.excerpt, \
-                r.blocks, r.edited_by, r.created_at, a.display_name AS editor_name \
+                r.blocks, r.custom_css, r.edited_by, r.created_at, a.display_name AS editor_name \
          FROM post_revisions r JOIN admins a ON a.id = r.edited_by \
          WHERE r.post_id = $1 ORDER BY r.id DESC",
     )
@@ -443,7 +453,7 @@ pub async fn find_revision(
 ) -> Result<Option<PostRevision>, AppError> {
     sqlx::query_as::<_, PostRevision>(
         "SELECT id, post_id, title, body_md, format, meta_description, excerpt, blocks, \
-                edited_by, created_at \
+                custom_css, edited_by, created_at \
          FROM post_revisions WHERE post_id = $1 AND id = $2",
     )
     .bind(post_id)
@@ -461,7 +471,7 @@ pub async fn find_revision_tx(
 ) -> Result<Option<PostRevision>, AppError> {
     sqlx::query_as::<_, PostRevision>(
         "SELECT id, post_id, title, body_md, format, meta_description, excerpt, blocks, \
-                edited_by, created_at \
+                custom_css, edited_by, created_at \
          FROM post_revisions WHERE post_id = $1 AND id = $2",
     )
     .bind(post_id)

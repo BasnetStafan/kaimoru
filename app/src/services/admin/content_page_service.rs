@@ -97,6 +97,14 @@ pub struct ContentPageInput {
     /// Builder blocks as submitted: the editor's JSON
     /// (CMS_SPEC §10); empty means no blocks.
     pub blocks: String,
+    /// Per-item custom CSS as typed (CMS_SPEC §10);
+    /// stored as written, capped at validation.
+    pub custom_css: String,
+    /// The assigned template's ID as submitted (the
+    /// form's select value; empty = no template). The
+    /// storefront renders the template's blocks while
+    /// one is assigned (CMS_SPEC §10).
+    pub template_id: String,
 }
 
 impl From<&ContentPage> for ContentPageInput {
@@ -112,6 +120,11 @@ impl From<&ContentPage> for ContentPageInput {
             layout: page.layout.clone(),
             in_sitemap: page.in_sitemap,
             blocks: page.blocks.clone(),
+            custom_css: page.custom_css.clone(),
+            template_id: page
+                .template_id
+                .map(|id| id.to_string())
+                .unwrap_or_default(),
         }
     }
 }
@@ -141,6 +154,12 @@ pub struct ValidatedPage {
     /// Builder blocks in canonical storage form (the
     /// normalised list re-serialised); `[]` = body only.
     pub blocks: String,
+    /// Per-item custom CSS, as written.
+    pub custom_css: String,
+    /// The assigned template's ID, validated as an
+    /// integer here; existence is checked against the
+    /// database by the save paths.
+    pub template_id: Option<i64>,
 }
 
 /// Whether a slug satisfies the page rule: 3–60
@@ -182,6 +201,8 @@ pub fn validate_page(
         layout: input.layout.trim().to_string(),
         in_sitemap: input.in_sitemap,
         blocks: String::new(),
+        custom_css: input.custom_css.clone(),
+        template_id: None,
     };
     let mut errors = Vec::new();
     // Builder blocks (CMS_SPEC §10): parsed and validated
@@ -198,6 +219,14 @@ pub fn validate_page(
         Err(message) => errors.push(FieldError::new("blocks", &message)),
     }
     page.blocks = validated_blocks;
+    // Custom CSS (CMS_SPEC §10): trusted operator text,
+    // stored as written — the one rule is its size.
+    if page.custom_css.chars().count() > crate::util::custom_css::CUSTOM_CSS_MAX_CHARS {
+        errors.push(FieldError::new(
+            "custom_css",
+            "カスタムCSSは20,000文字以内で入力してください。",
+        ));
+    }
     if creating {
         if page.layout != "standard" && page.layout != "landing" {
             errors.push(FieldError::new("layout", "ページの種別が不正です。"));
@@ -256,6 +285,19 @@ pub fn validate_page(
     if page.status != "draft" && page.status != "published" {
         errors.push(FieldError::new("status", "ステータスが不正です。"));
     }
+    // The template assignment: the select's value is an
+    // ID or empty. A non-numeric value is a crafted post
+    // — refused as the field's error, never stored.
+    let template_raw = input.template_id.trim();
+    if !template_raw.is_empty() {
+        match template_raw.parse::<i64>() {
+            Ok(id) => page.template_id = Some(id),
+            Err(_) => errors.push(FieldError::new(
+                "template_id",
+                "テンプレートの指定が不正です。",
+            )),
+        }
+    }
     if errors.is_empty() {
         // Sanitising is the last validation step for HTML: what
         // is stored is the cleaned body, never the raw typing.
@@ -311,6 +353,7 @@ pub async fn create_page(
             "そのスラッグは既に使われています。",
         )]));
     }
+    check_template_assignment(pool, page.template_id).await?;
     let mut tx = pool.begin().await.map_err(|e| AppError::db("begin", e))?;
     let id = content_page_repository::insert(
         &mut tx,
@@ -322,9 +365,11 @@ pub async fn create_page(
             format: &page.format,
             meta_description: &page.meta_description,
             blocks: &page.blocks,
+            custom_css: &page.custom_css,
             status: &page.status,
             layout: &page.layout,
             in_sitemap: page.in_sitemap,
+            template_id: page.template_id,
         },
     )
     .await?;
@@ -363,9 +408,12 @@ pub async fn update_page(
         && current.status == page.status
         && current.in_sitemap == page.in_sitemap
         && current.blocks == page.blocks
+        && current.custom_css == page.custom_css
+        && current.template_id == page.template_id
     {
         return Ok(());
     }
+    check_template_assignment(pool, page.template_id).await?;
     let action = if current.status != "published" && page.status == "published" {
         "content.page.publish"
     } else {
@@ -391,6 +439,8 @@ pub async fn update_page(
         page.in_sitemap,
         admin_id,
         &page.blocks,
+        &page.custom_css,
+        page.template_id,
     )
     .await?;
     audit_service::record(&mut tx, admin_id, action, "content_page", Some(id)).await?;
@@ -426,6 +476,8 @@ pub async fn restore_revision(
         && current.format == revision.format
         && current.meta_description == revision.meta_description
         && current.blocks == revision.blocks
+        && current.custom_css == revision.custom_css
+        && current.template_id == revision.template_id
     {
         return Ok(());
     }
@@ -443,6 +495,8 @@ pub async fn restore_revision(
         current.in_sitemap,
         admin_id,
         &revision.blocks,
+        &revision.custom_css,
+        revision.template_id,
     )
     .await?;
     audit_service::record(
@@ -460,6 +514,27 @@ pub async fn restore_revision(
         revision_id,
         "content.page.restore: revision restored"
     );
+    Ok(())
+}
+
+/// The save paths' assignment check: a chosen template
+/// must exist. The foreign key would refuse the write
+/// anyway — this turns it into the field's error, so the
+/// operator sees which choice was wrong. (A template
+/// deleted between the check and the write still hits
+/// the key and fails the save closed.)
+async fn check_template_assignment(
+    pool: &PgPool,
+    template_id: Option<i64>,
+) -> Result<(), AppError> {
+    if let Some(id) = template_id
+        && !crate::services::admin::page_template_service::template_exists(pool, id).await?
+    {
+        return Err(AppError::Validation(vec![FieldError::new(
+            "template_id",
+            "選択されたテンプレートが見つかりません。",
+        )]));
+    }
     Ok(())
 }
 
@@ -511,6 +586,8 @@ mod tests {
             layout: layout.to_string(),
             in_sitemap: false,
             blocks: String::new(),
+            custom_css: String::new(),
+            template_id: String::new(),
         }
     }
 
@@ -537,5 +614,19 @@ mod tests {
         // and is never stored.
         let page = validate_page(&input("weird"), false).expect("update ignores layout");
         assert_eq!(page.layout, "weird");
+    }
+
+    #[test]
+    fn template_assignment_parses_and_refuses_garbage() {
+        let mut form = input("standard");
+        form.template_id = "3".to_string();
+        let page = validate_page(&form, true).expect("numeric id parses");
+        assert_eq!(page.template_id, Some(3));
+        form.template_id = "abc".to_string();
+        let errors = validate_page(&form, true).expect_err("garbage refused");
+        assert!(errors.iter().any(|e| e.field == "template_id"));
+        form.template_id = String::new();
+        let page = validate_page(&form, true).expect("empty is no template");
+        assert_eq!(page.template_id, None);
     }
 }

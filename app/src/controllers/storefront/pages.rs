@@ -107,6 +107,8 @@ async fn landing_page(
                 header,
                 title: page.title.clone(),
                 body_html: content_page_service::render_page(&pool, &page).await,
+                blocks_css: content_page_service::renders_blocks(&pool, &page).await,
+                custom_css: crate::util::custom_css::style_safe(&page.custom_css),
                 meta_description,
             })
         }
@@ -149,6 +151,8 @@ async fn page_response(
             header,
             title: page.title.clone(),
             body_html: content_page_service::render_page(pool, &page).await,
+            blocks_css: content_page_service::renders_blocks(pool, &page).await,
+            custom_css: crate::util::custom_css::style_safe(&page.custom_css),
             updated_label: Some(page.updated_long_label()),
         }),
         Ok(None) => {

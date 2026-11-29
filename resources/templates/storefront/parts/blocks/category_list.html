@@ -1,0 +1,11 @@
+{# Page builder category list block (CMS_SPEC §10):
+   cards link to the storefront category page — the
+   search filter the category index uses. #}
+<div class="pb-block pb-catlist">
+    {% for card in cards %}
+    <a class="pb-catlist-card" href="/search?category={{ card.name|urlencode }}">
+        {% if !card.image_path.is_empty() %}<img src="{{ card.image_path }}" alt="{{ card.name }}" loading="lazy" decoding="async">{% endif %}
+        <span class="pb-catlist-name">{{ card.name }}</span>
+    </a>
+    {% endfor %}
+</div>

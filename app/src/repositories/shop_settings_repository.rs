@@ -13,7 +13,8 @@ const COLUMNS: &str = "shop_name, tagline, shop_description, contact_email, \
     free_shipping_threshold_yen, cod_fee_yen, delivery_earliest_offset_days, \
     delivery_latest_offset_days, disabled_delivery_slots, disabled_carriers, \
     invoice_registration_number, maintenance_mode, maintenance_message, \
-    points_enabled, points_earn_percent, points_expiry_days";
+    points_enabled, points_earn_percent, points_expiry_days, \
+    theme_accent, theme_font, theme_button_radius, theme_content_width";
 
 /// Returns the shop settings row, or `None` when it is missing
 /// (callers fall back to [`ShopSettings::fallback`]).
@@ -73,7 +74,9 @@ pub async fn update(
                 invoice_registration_number = $19, maintenance_mode = $20, \
                 maintenance_message = $21, points_enabled = $22, \
                 points_earn_percent = $23, points_expiry_days = $24, \
-                updated_at = now(), updated_by = $25 \
+                theme_accent = $25, theme_font = $26, \
+                theme_button_radius = $27, theme_content_width = $28, \
+                updated_at = now(), updated_by = $29 \
          WHERE id = 1",
     )
     .bind(&settings.shop_name)
@@ -100,6 +103,10 @@ pub async fn update(
     .bind(settings.points_enabled)
     .bind(settings.points_earn_percent)
     .bind(settings.points_expiry_days)
+    .bind(&settings.theme_accent)
+    .bind(&settings.theme_font)
+    .bind(&settings.theme_button_radius)
+    .bind(&settings.theme_content_width)
     .bind(admin_id)
     .execute(&mut **tx)
     .await

@@ -93,6 +93,13 @@ pub struct Post {
     /// array in [`crate::models::page_block`]'s canonical
     /// form; `[]` renders the body exactly as before.
     pub blocks: String,
+    /// Per-item custom CSS (CMS_SPEC §10): the operator's
+    /// own stylesheet text for this item only, emitted as
+    /// one `<style>` element in its head; empty emits
+    /// nothing. Stored as written; breakout-neutralised
+    /// at render (see [`crate::util::custom_css`]).
+    pub custom_css: String,
+
     /// Per-post meta description; empty falls back at render.
     pub meta_description: String,
     /// Cover image path (an uploaded image's served path),
@@ -243,6 +250,8 @@ pub struct NewPost<'a> {
     pub excerpt: &'a str,
     /// Builder blocks, canonical storage form.
     pub blocks: &'a str,
+    /// Per-item custom CSS, as written.
+    pub custom_css: &'a str,
     /// Per-post meta description; may be empty.
     pub meta_description: &'a str,
     /// Cover image path, when set.
@@ -315,6 +324,8 @@ pub struct PostRevision {
     /// Builder blocks before the recording save, canonical
     /// storage form.
     pub blocks: String,
+    /// Custom CSS before the recording save.
+    pub custom_css: String,
     /// The admin whose save or restore recorded this snapshot.
     pub edited_by: i64,
     /// When the snapshot was recorded.
@@ -493,6 +504,7 @@ mod tests {
             format: "markdown".to_string(),
             excerpt: String::new(),
             blocks: "[]".to_string(),
+            custom_css: String::new(),
             meta_description: String::new(),
             cover_image_path: None,
             category_id: None,

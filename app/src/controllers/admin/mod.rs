@@ -27,6 +27,7 @@ pub mod mail;
 pub mod menus;
 pub mod notices;
 pub mod orders;
+pub mod page_templates;
 pub mod payments;
 pub mod post_categories;
 pub mod posts;
@@ -75,6 +76,7 @@ pub fn router() -> Router<PgPool> {
         .merge(notices::router())
         .merge(categories::router())
         .merge(content_pages::router())
+        .merge(page_templates::router())
         .merge(posts::router())
         .merge(post_categories::router())
         .merge(home_content::router())

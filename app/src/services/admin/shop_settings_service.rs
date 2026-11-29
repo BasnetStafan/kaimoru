@@ -137,6 +137,12 @@ pub fn validate_settings(
         points_enabled: current.points_enabled,
         points_earn_percent: current.points_earn_percent,
         points_expiry_days: current.points_expiry_days,
+        // And the theme section likewise: it has its own
+        // form and save, under the theme page.
+        theme_accent: current.theme_accent.clone(),
+        theme_font: current.theme_font.clone(),
+        theme_button_radius: current.theme_button_radius.clone(),
+        theme_content_width: current.theme_content_width.clone(),
         shop_name: input.shop_name.trim().to_string(),
         tagline: input.tagline.trim().to_string(),
         shop_description: input.shop_description.trim().to_string(),
@@ -389,6 +395,18 @@ fn changed_fields(current: &ShopSettings, next: &ShopSettings) -> Vec<&'static s
     }
     if current.disabled_carriers != next.disabled_carriers {
         changed.push("disabled_carriers");
+    }
+    if current.theme_accent != next.theme_accent {
+        changed.push("theme_accent");
+    }
+    if current.theme_font != next.theme_font {
+        changed.push("theme_font");
+    }
+    if current.theme_button_radius != next.theme_button_radius {
+        changed.push("theme_button_radius");
+    }
+    if current.theme_content_width != next.theme_content_width {
+        changed.push("theme_content_width");
     }
     changed
 }
@@ -650,6 +668,85 @@ pub fn validate_points(
     settings.points_enabled = input.points_enabled;
     settings.points_earn_percent = earn_percent.unwrap_or(current.points_earn_percent);
     settings.points_expiry_days = expiry_days.unwrap_or(current.points_expiry_days);
+    if errors.is_empty() {
+        Ok(settings)
+    } else {
+        Err(errors)
+    }
+}
+
+/// The raw theme settings form as submitted
+/// (CMS_SPEC §10): the accent as typed (empty = the
+/// built-in colour) and the three closed-enum keys.
+#[derive(Clone, Default)]
+pub struct ThemeSettingsInput {
+    /// Accent colour as typed: a `#RRGGBB` hex or empty.
+    pub theme_accent: String,
+    /// Font stack key as chosen.
+    pub theme_font: String,
+    /// Button radius key as chosen.
+    pub theme_button_radius: String,
+    /// Content width key as chosen.
+    pub theme_content_width: String,
+}
+
+impl ThemeSettingsInput {
+    /// The form's initial values: the stored settings'
+    /// theme knobs.
+    pub fn from_settings(settings: &ShopSettings) -> Self {
+        Self {
+            theme_accent: settings.theme_accent.clone(),
+            theme_font: settings.theme_font.clone(),
+            theme_button_radius: settings.theme_button_radius.clone(),
+            theme_content_width: settings.theme_content_width.clone(),
+        }
+    }
+}
+
+/// Validates the theme form onto the stored row (the
+/// points validator's shape: only the theme fields
+/// change). The accent must be a strict `#RRGGBB` or
+/// empty; the other three are closed enums — anything
+/// else is refused, so a crafted post can never put
+/// arbitrary text anywhere near the emitted CSS.
+pub fn validate_theme(
+    input: &ThemeSettingsInput,
+    current: &ShopSettings,
+) -> Result<ShopSettings, Vec<FieldError>> {
+    let mut errors = Vec::new();
+    let accent = input.theme_accent.trim().to_string();
+    if !accent.is_empty() && !crate::models::shop_settings::is_valid_accent(&accent) {
+        errors.push(FieldError::new(
+            "theme_accent",
+            "アクセントカラーは #RRGGBB の形式（例：#0F766E）で入力してください。",
+        ));
+    }
+    if !matches!(input.theme_font.as_str(), "noto" | "serif" | "rounded") {
+        errors.push(FieldError::new("theme_font", "フォントの指定が不正です。"));
+    }
+    if !matches!(
+        input.theme_button_radius.as_str(),
+        "square" | "rounded" | "pill"
+    ) {
+        errors.push(FieldError::new(
+            "theme_button_radius",
+            "ボタンの角の指定が不正です。",
+        ));
+    }
+    if !matches!(
+        input.theme_content_width.as_str(),
+        "narrow" | "standard" | "wide"
+    ) {
+        errors.push(FieldError::new(
+            "theme_content_width",
+            "コンテンツの幅の指定が不正です。",
+        ));
+    }
+    let mut settings = current.clone();
+    settings.theme_accent = accent;
+    settings.theme_font = input.theme_font.clone();
+    settings.theme_button_radius = input.theme_button_radius.clone();
+    settings.theme_content_width = input.theme_content_width.clone();
     if errors.is_empty() {
         Ok(settings)
     } else {

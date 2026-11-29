@@ -2572,21 +2572,8 @@ button.danger,
 .pb-editor-block {
     border: 1px solid var(--line, #ddd);
     border-radius: 8px;
-    padding: 14px 16px;
-    margin: 0 0 14px;
-}
-.pb-editor-block-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-.pb-editor-block-title {
-    font-weight: 700;
-}
-.pb-editor-block-actions {
-    display: flex;
-    gap: 6px;
+    padding: 10px 12px;
+    margin: 0 0 8px;
 }
 .pb-editor-field {
     display: block;
@@ -2598,12 +2585,6 @@ button.danger,
     display: block;
     width: 100%;
     margin-top: 4px;
-}
-.pb-editor-add {
-    display: flex;
-    gap: 10px;
-    align-items: end;
-    margin-top: 6px;
 }
 .pb-faq-item-edit {
     border-top: 1px dashed var(--line, #ddd);
@@ -2619,4 +2600,497 @@ button.danger,
 }
 .pb-blocks-error {
     white-space: pre-line;
+}
+
+/* The visual editor (CMS_SPEC §10): the two forms that
+   carry the block editor run wide — the editor is a
+   two-pane workspace (the Shopify-style rail on the left,
+   the live preview on the right) while the form's other
+   sections keep the usual reading width. On narrower
+   windows the panes stack, preview below, rather than
+   squeezing. */
+.admin-form.pb-form {
+    max-width: 1360px;
+}
+.pb-form .admin-form-section:not(.pb-editor-section) {
+    max-width: 680px;
+}
+.pb-editor {
+    display: grid;
+    grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* The rail's bars: the drill-in header (back + the
+   block's type name) and the picker header. */
+.pb-rail-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.pb-rail-bar-title {
+    font-weight: 700;
+}
+
+/* The list view: each fieldset collapses to its compact
+   row — everything but the head is hidden — and the row
+   is one line: handle, type name, content hint, the
+   hidden badge, and the drill-in chevron. */
+/* A fieldset's automatic minimum width is its
+   content's min-content, which would let a long hint
+   push the rail row past the rail; the row truncates
+   its hint instead. */
+.pb-editor-block {
+    min-width: 0;
+}
+.pb-view-list .pb-editor-block > :not(.pb-editor-block-head) {
+    display: none;
+}
+.pb-view-list .pb-editor-block:hover {
+    border-color: var(--accent, #0f766e);
+}
+.pb-editor-block-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.pb-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    padding: 4px 2px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.pb-editor-block-title {
+    font-weight: 700;
+    white-space: nowrap;
+}
+.pb-row-hint {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted, #6f6a5e);
+    font-size: 0.85rem;
+}
+.pb-row-chevron {
+    color: var(--muted, #6f6a5e);
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+/* The drill-in view: only the active fieldset shows,
+   without its row head (the rail bar carries the back
+   button and the type name), and its action row appears
+   under the fields. */
+.pb-view-detail .pb-editor-block:not(.pb-detail-active) {
+    display: none;
+}
+.pb-view-detail .pb-editor-block {
+    padding: 14px 16px;
+}
+.pb-view-detail .pb-detail-active > .pb-editor-block-head {
+    display: none;
+}
+.pb-editor-block-actions {
+    display: none;
+}
+.pb-view-detail .pb-editor-block-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    border-top: 1px dashed var(--line, #ddd);
+    padding-top: 12px;
+    margin-top: 8px;
+}
+.pb-editor-block-actions .secondary-button {
+    white-space: nowrap;
+}
+
+/* The picker view replaces the list inside the rail; the
+   add button that opens it sits at the list's foot,
+   sticky so it stays reachable on a long list. */
+.pb-view-picker .pb-editor-list {
+    display: none;
+}
+.pb-add-button {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: 1.5px dashed var(--line, #ddd);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    position: sticky;
+    bottom: 12px;
+}
+.pb-add-button:hover {
+    border-color: var(--accent, #0f766e);
+    color: var(--accent, #0f766e);
+}
+.pb-view-detail .pb-add-button,
+.pb-view-picker .pb-add-button {
+    display: none;
+}
+.pb-type-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+.pb-type-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+    border: 1px solid var(--line, #ddd);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+    cursor: pointer;
+    font: inherit;
+}
+.pb-type-card:hover {
+    border-color: var(--accent, #0f766e);
+}
+.pb-type-name {
+    font-weight: 700;
+}
+.pb-type-desc {
+    font-size: 0.82rem;
+    color: var(--muted, #6f6a5e);
+    line-height: 1.45;
+}
+
+/* Block states in the rail: selection, the drag handle
+   and drop marks, the hidden state. */
+.pb-editor-block.pb-block-selected {
+    border-color: var(--accent, #0f766e);
+    box-shadow: 0 0 0 2px var(--accent, #0f766e);
+}
+.pb-editor-block.pb-editor-block-hidden {
+    opacity: 0.55;
+}
+.pb-editor-block.pb-dragging {
+    opacity: 0.4;
+}
+.pb-editor-block.pb-drop-before {
+    box-shadow: 0 -3px 0 0 var(--accent, #0f766e);
+}
+.pb-editor-block.pb-drop-after {
+    box-shadow: 0 3px 0 0 var(--accent, #0f766e);
+}
+.pb-drag-handle {
+    cursor: grab;
+    padding: 2px 4px;
+    color: var(--muted, #6f6a5e);
+    user-select: none;
+    touch-action: none;
+}
+.pb-drag-handle:active {
+    cursor: grabbing;
+}
+.pb-hidden-badge {
+    background: #666;
+    color: #fff;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+.pb-hide-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* The preview pane: a slim toolbar (title, the
+   desktop/mobile toggle, the note) over the stage. The
+   mobile stage constrains the frame to a phone width,
+   centred on a subtle backdrop — editor-side only. */
+.pb-editor-preview-pane {
+    position: sticky;
+    top: 12px;
+}
+.pb-preview-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.pb-preview-title {
+    font-weight: 700;
+}
+.pb-preview-note {
+    font-size: 0.82rem;
+    color: var(--muted, #6f6a5e);
+}
+.pb-device-toggle {
+    display: inline-flex;
+    border: 1px solid var(--line, #ddd);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.pb-device-button {
+    background: #fff;
+    border: none;
+    padding: 4px 12px;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--muted, #6f6a5e);
+    cursor: pointer;
+}
+.pb-device-button.is-active {
+    background: var(--accent, #0f766e);
+    color: #fff;
+}
+.pb-preview-frame {
+    display: block;
+    width: 100%;
+    height: 760px;
+    border: 1px solid var(--line, #ddd);
+    border-radius: 8px;
+    background: #fff;
+}
+.pb-preview-stage.pb-stage-mobile {
+    background: #e4e5e7;
+    border-radius: 12px;
+    padding: 20px 10px;
+}
+.pb-preview-stage.pb-stage-mobile .pb-preview-frame {
+    width: 390px;
+    max-width: 100%;
+    margin: 0 auto;
+    height: 700px;
+    border-radius: 20px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+@media (max-width: 1100px) {
+    .pb-editor {
+        grid-template-columns: 1fr;
+    }
+    .pb-editor-preview-pane {
+        position: static;
+    }
+    .pb-preview-frame {
+        height: 560px;
+    }
+}
+
+/* Editor header + full-screen mode (CMS_SPEC §10): the
+   header spans the workspace's two columns; full-screen
+   is an editor-side overlay class — the workspace fills
+   the viewport, the rest of the form scrolls under it
+   untouched, and exiting loses nothing. */
+.pb-editor-header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+}
+.pb-editor-context {
+    font-weight: 700;
+}
+.pb-editor-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.pb-editor-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    overflow: auto;
+    background: #f6f6f7;
+    padding: 16px;
+}
+/* The drill-in's design group + visibility select. */
+.pb-design-fields {
+    margin: 10px 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+.pb-design-fields summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.pb-visibility-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+/* The new types' repeating-item rows. */
+.pb-slide-item-edit,
+.pb-column-item-edit,
+.pb-catlist-item-edit {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+/* Groups in the rail + the Shopify-style chrome
+   (CMS_SPEC §10): a group's children show as indented
+   rows under it in the list; the drill-in keeps the
+   ancestor group open (children as rows) when a child
+   is being edited; and the whole workspace takes
+   Polaris' surface language — light-grey stage, white
+   rail with hairline borders, compact 13px UI text,
+   quiet grey buttons and a segmented device toggle.
+   Only the editor workspace is restyled; the rest of
+   the admin keeps its design language. */
+.pb-editor {
+    font-size: 13px;
+    color: #202223;
+}
+.pb-editor-main {
+    background: #fff;
+    border: 1px solid #dfe3e8;
+    border-radius: 12px;
+    padding: 12px;
+}
+.pb-editor-preview-pane {
+    background: #f6f6f7;
+    border: 1px solid #dfe3e8;
+    border-radius: 12px;
+    padding: 12px;
+}
+.pb-editor-header {
+    border-color: #dfe3e8;
+    border-radius: 12px;
+}
+.pb-editor .secondary-button {
+    background: #fff;
+    border: 1px solid #c9cccf;
+    color: #202223;
+    border-radius: 8px;
+    font-size: 13px;
+    padding: 6px 12px;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05);
+}
+.pb-editor .secondary-button:hover {
+    background: #f6f6f7;
+}
+.pb-editor .primary-button {
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 8px;
+}
+.pb-editor-block {
+    border-color: #dfe3e8;
+    background: #fff;
+}
+.pb-device-toggle {
+    border-color: #c9cccf;
+    border-radius: 8px;
+    background: #fff;
+}
+.pb-device-button {
+    font-size: 13px;
+    padding: 5px 12px;
+    color: #5c5f62;
+}
+.pb-device-button.is-active {
+    background: #202223;
+    color: #fff;
+}
+.pb-type-card {
+    border-color: #dfe3e8;
+}
+.pb-add-button {
+    border-color: #c9cccf;
+}
+.pb-children {
+    margin: 6px 0 2px 8px;
+    padding-left: 10px;
+    border-left: 2px solid #ebebeb;
+}
+.pb-children .pb-editor-block {
+    margin-bottom: 6px;
+}
+.pb-add-child {
+    margin-top: 8px;
+}
+/* List view: a group keeps its child rows visible
+   (indented) under its own row. */
+.pb-view-list .pb-editor-block > .pb-children {
+    display: block;
+}
+/* Drill-in: non-active fieldsets hide at the top level
+   only; inside a group (the active one's children, or
+   an ancestor's) blocks show as rows, the active child
+   expanded. */
+.pb-view-detail .pb-children .pb-editor-block {
+    display: block;
+}
+.pb-view-detail .pb-editor-block.pb-detail-ancestor {
+    display: block;
+}
+.pb-view-detail .pb-children .pb-editor-block > :not(.pb-editor-block-head) {
+    display: none;
+}
+.pb-view-detail .pb-children .pb-editor-block.pb-detail-active > :not(.pb-editor-block-head) {
+    display: block;
+}
+.pb-view-detail .pb-children .pb-editor-block.pb-detail-active > .pb-editor-block-actions {
+    display: flex;
+}
+.pb-view-detail .pb-detail-ancestor > :not(.pb-editor-block-head):not(.pb-children) {
+    display: none;
+}
+.pb-view-detail .pb-detail-ancestor > .pb-editor-block-head {
+    display: none;
+}
+/* The template notice on an assigned page's form, and
+   the theme page's accent swatch. */
+.pb-template-notice {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #fff;
+}
+.pb-template-notice-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.theme-accent-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.theme-accent-row input[type="text"] {
+    flex: 1;
+}
+.theme-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    display: inline-block;
+    flex: none;
 }

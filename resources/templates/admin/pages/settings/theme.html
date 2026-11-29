@@ -1,0 +1,65 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テーマ設定{% endblock %}
+
+{% block adminpart %}
+<h1 class="admin-h1">テーマ設定</h1>
+
+<p class="admin-note">店舗全体の見た目を切り替えます。変更は店舗（お客様向けの画面）にだけ適用され、管理画面の見た目は変わりません。すべて初期値のときは、今までの見た目のままです。</p>
+
+<form method="post" action="/admin/settings/theme" class="admin-form" data-unsaved-guard>
+<input type="hidden" name="form_ticket" value="{{ form_ticket }}">
+    <section class="admin-form-section">
+        <h2 class="admin-form-section-title">テーマ</h2>
+        <label>アクセントカラー <span class="badge-optional">任意</span>
+            <span class="theme-accent-row">
+                <input type="text" name="theme_accent" value="{{ values.theme_accent }}" maxlength="7" placeholder="#0F766E" spellcheck="false">
+                <span class="theme-swatch" style="background: {% if values.theme_accent.is_empty() %}#0F766E{% else %}{{ values.theme_accent }}{% endif %}"></span>
+            </span>
+            <span class="admin-field-help">ボタンやリンクなどに使う基調色です。#RRGGBB の形式で入力してください。空欄にすると初期値（#0F766E）に戻ります。</span>
+            {% if let Some(message) = accent_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>フォント <span class="badge-required">必須</span>
+            <select name="theme_font" aria-required="true">
+                <option value="noto"{% if values.theme_font == "noto" %} selected{% endif %}>標準（ゴシック）</option>
+                <option value="serif"{% if values.theme_font == "serif" %} selected{% endif %}>明朝（セリフ）</option>
+                <option value="rounded"{% if values.theme_font == "rounded" %} selected{% endif %}>丸ゴシック</option>
+            </select>
+            <span class="admin-field-help">端末に最初から入っているフォントだけを使います（ダウンロードはしません）。</span>
+            {% if let Some(message) = font_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>ボタンの角 <span class="badge-required">必須</span>
+            <select name="theme_button_radius" aria-required="true">
+                <option value="square"{% if values.theme_button_radius == "square" %} selected{% endif %}>四角</option>
+                <option value="rounded"{% if values.theme_button_radius == "rounded" %} selected{% endif %}>丸み（初期値）</option>
+                <option value="pill"{% if values.theme_button_radius == "pill" %} selected{% endif %}>ピル型（完全に丸く）</option>
+            </select>
+            <span class="admin-field-help">「カートに入れる」などの主要ボタンの角の形です。</span>
+            {% if let Some(message) = radius_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>コンテンツの幅 <span class="badge-required">必須</span>
+            <select name="theme_content_width" aria-required="true">
+                <option value="narrow"{% if values.theme_content_width == "narrow" %} selected{% endif %}>狭い（960px）</option>
+                <option value="standard"{% if values.theme_content_width == "standard" %} selected{% endif %}>標準（1200px・初期値）</option>
+                <option value="wide"{% if values.theme_content_width == "wide" %} selected{% endif %}>広い（1360px）</option>
+            </select>
+            <span class="admin-field-help">パソコンで見たときの、ページ内容の最大幅です。</span>
+            {% if let Some(message) = width_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+    </section>
+
+    <div class="admin-form-actions">
+        <p class="admin-unsaved-note" data-unsaved-note hidden>未保存の変更があります</p>
+        <button type="submit" class="primary-button">保存する</button>
+        <a class="secondary-button" href="/admin/settings/shop">店舗設定に戻る</a>
+    </div>
+</form>
+{% endblock %}
