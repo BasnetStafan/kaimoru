@@ -17,6 +17,7 @@ pub mod home;
 pub mod login;
 pub mod mcp_draft;
 pub mod mypage;
+pub mod newsletter;
 pub mod oauth_metadata;
 pub mod order_lookup;
 pub mod pages;
@@ -55,6 +56,7 @@ use crate::views::storefront::header::Header;
 pub fn router() -> Router<PgPool> {
     Router::new()
         .merge(home::router())
+        .merge(newsletter::router())
         .merge(special::router())
         .merge(category_index::router())
         .merge(signup::router())

@@ -1,0 +1,10 @@
+<div class="pb-newsletter">
+    <h2>{{ heading }}</h2>
+    {% if !note.is_empty() %}
+    <p>{{ note }}</p>
+    {% endif %}
+    <form method="post" action="/newsletter/subscribe" class="pb-newsletter-form">
+        <input type="email" name="email" required autocomplete="email" placeholder="メールアドレス" aria-label="メールアドレス">
+        <button type="submit" class="primary-button">登録する</button>
+    </form>
+</div>

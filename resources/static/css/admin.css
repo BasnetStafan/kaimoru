@@ -3094,3 +3094,104 @@ button.danger,
     display: inline-block;
     flex: none;
 }
+
+/* Code fields (CMS_SPEC §10): the HTML block's field
+   in the block editor and the per-item custom CSS
+   fields. A monospace face with wrapping off (so a
+   visual row is always one logical line), a
+   line-number gutter sharing the textarea's metrics,
+   and the character count under the field — display
+   only; the textarea's value is the field. */
+textarea[data-code-field] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    white-space: pre;
+}
+.code-field {
+    position: relative;
+    margin-top: 4px;
+    border: 1px solid #c9c2b6;
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    overflow: hidden;
+}
+.code-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+.code-field textarea {
+    display: block;
+    margin-top: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    /* Room for the gutter overlay: its width plus the
+       textarea's own inline padding. */
+    padding-left: calc(4.6em + 12px);
+}
+.code-field textarea:focus {
+    box-shadow: none;
+}
+/* The gutter overlays the textarea's left edge,
+   taken out of the flow so its numbers can never
+   stretch the wrap taller than the textarea — its
+   box is exactly the textarea's height, and the
+   script scrolls it in step. */
+.code-gutter {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4.6em;
+    box-sizing: border-box;
+    padding: 10px 8px 10px 10px;
+    border-right: 1px solid var(--line, #ddd);
+    background: #f6f6f7;
+    color: var(--muted, #6f6a5e);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    text-align: right;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+}
+.code-count {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--muted, #6f6a5e);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.code-count.is-over {
+    color: var(--danger, #b3261e);
+    font-weight: 700;
+}
+.pb-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.pb-editor .pb-code-toggle {
+    padding: 3px 10px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
+/* The HTML block's wide code mode (CMS_SPEC §10): the
+   preview pane collapses, the rail takes the
+   workspace's full width, and the active block's code
+   field grows to most of the viewport height. A
+   layout state only — the same fieldsets, the same
+   serialisation, the preview still updating behind
+   it through the usual path. */
+.pb-editor.pb-code-mode {
+    grid-template-columns: minmax(0, 1fr);
+}
+.pb-editor.pb-code-mode .pb-editor-preview-pane {
+    display: none;
+}
+.pb-editor.pb-code-mode .pb-code-active textarea[data-code-field] {
+    height: 60vh;
+}

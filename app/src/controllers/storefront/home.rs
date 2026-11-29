@@ -11,8 +11,11 @@ use axum::{
 use sqlx::PgPool;
 use tower_sessions::Session;
 
-use crate::services::{home_content_service, notice_service, product_service};
-use crate::views::storefront::home::{HeroView, HomeBlock, HomeView};
+use crate::services::{
+    content_page_service, home_content_service, notice_service, product_service,
+    shop_settings_service,
+};
+use crate::views::storefront::home::{ComposedHomeView, HeroView, HomeBlock, HomeView};
 
 /// Routes owned by the home controller.
 pub fn router() -> Router<PgPool> {
@@ -25,6 +28,40 @@ pub fn router() -> Router<PgPool> {
 /// the top page. A database failure returns a plain 500: details
 /// go to the log only, never to the customer.
 async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response {
+    // The operator's composed homepage (CMS_SPEC §10):
+    // when the shop settings name a page, `/` renders
+    // that page's blocks in the standard chrome. The
+    // resolution is fail-soft by design — an unpublished,
+    // deleted or landing-layout assignment, and even a
+    // failed read, all land on the default homepage
+    // below: the top page must never break over a
+    // settings value.
+    let settings = shop_settings_service::load(&pool).await;
+    if let Some(page_id) = settings.homepage_page_id {
+        match content_page_service::published_standard_page_by_id(&pool, page_id).await {
+            Ok(Some(page)) => {
+                let header = super::header_for(&pool, &session, true).await;
+                let meta_description = if page.meta_description.trim().is_empty() {
+                    header.shop.meta_description().to_string()
+                } else {
+                    page.meta_description.clone()
+                };
+                return super::render(ComposedHomeView {
+                    header,
+                    title: page.title.clone(),
+                    meta_description,
+                    body_html: content_page_service::render_page(&pool, &page).await,
+                    blocks_css: content_page_service::renders_blocks(&pool, &page).await,
+                    custom_css: crate::util::custom_css::style_safe(&page.custom_css),
+                });
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::error!("homepage assignment read failed, serving the default: {e}");
+            }
+        }
+    }
+
     let data = tokio::try_join!(
         product_service::categories(&pool),
         product_service::new_arrivals(&pool),

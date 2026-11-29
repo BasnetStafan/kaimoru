@@ -1,0 +1,16 @@
+{% extends "storefront/layouts/base.html" %}
+
+{% block title %}{{ header.shop.shop_name }} | {{ title }}{% endblock %}
+{% block meta_description %}{{ meta_description }}{% endblock %}
+{% block head %}{% if blocks_css %}<link rel="stylesheet" href="/static/css/blocks.css?v={{ header.asset_fingerprint }}">{% endif %}{% if !custom_css.is_empty() %}<style>{{ custom_css|safe }}</style>{% endif %}{% endblock %}
+
+{% block homepart %}
+    {# The composed homepage: the assigned page's blocks are the
+       page — they carry their own headings (the hero block's is an
+       h2), so the page title rides as the visually hidden h1 that
+       keeps the document outline honest. body_html is the block
+       render: operator content escaped or Markdown-rendered per
+       block, with the HTML block the documented exception. #}
+    <h1 class="visually-hidden">{{ title }}</h1>
+    {{ body_html|safe }}
+{% endblock %}

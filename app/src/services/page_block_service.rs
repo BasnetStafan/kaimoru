@@ -22,13 +22,16 @@
 //! storefront markup, deliberately: a block with a
 //! non-default design or a device-limited visibility is
 //! wrapped in a `pb-design` element carrying the preset
-//! classes (see the design wrapper below). Featured-product and
-//! category-list blocks emit markers carrying the block's
-//! index path (dot-joined inside a group) that
-//! [`expand_block_embeds`] replaces after the same batch
-//! catalogue loads the blog embeds use. A group renders
-//! its children through the same level render, so nesting
-//! costs no extra queries.
+//! classes (see the design wrapper below). Featured-product,
+//! category-list, product-grid, latest-posts and
+//! recent-reviews blocks emit markers carrying the
+//! block's index path (dot-joined inside a group) that
+//! [`expand_block_embeds`] replaces after batch loads —
+//! the same catalogue batch the blog embeds use, one
+//! query per automatic grid feed, one feed read for all
+//! post blocks, one for all review blocks. A group
+//! renders its children through the same level render,
+//! so nesting costs no extra queries.
 
 use askama::Template;
 
@@ -38,14 +41,17 @@ use std::collections::HashMap;
 
 use crate::models::Product;
 use crate::models::page_block::{PageBlock, Visibility, parse_blocks, validate_blocks};
-use crate::repositories::{category_repository, product_repository};
+use crate::repositories::{
+    category_repository, post_repository, product_repository, review_repository,
+};
 use crate::services::blog_service;
 use crate::util::{markdown, shortcode};
 use crate::views::storefront::blocks::{
     CategoryListBlockView, CategoryListCardView, ColumnView, ColumnsBlockView, CtaBlockView,
     FaqBlockView, FaqPairView, FeaturedProductBlockView, HeroBlockView, HtmlBlockView,
-    ImageBlockView, ImageTextBlockView, RichTextBlockView, SlideView, SlideshowBlockView,
-    SpacerBlockView,
+    ImageBlockView, ImageTextBlockView, LatestPostItem, LatestPostsBlockView, NewsletterBlockView,
+    ProductGridBlockView, RecentReviewItem, RecentReviewsBlockView, RichTextBlockView, SlideView,
+    SlideshowBlockView, SpacerBlockView,
 };
 use crate::views::storefront::blog_embed::BlogEmbedCard;
 
@@ -245,6 +251,21 @@ fn featured_marker(path: &str) -> String {
     format!("<!--pb-featured:{path}-->")
 }
 
+/// The product-grid marker for the block at `path`.
+fn grid_marker(path: &str) -> String {
+    format!("<!--pb-grid:{path}-->")
+}
+
+/// The latest-posts marker for the block at `path`.
+fn posts_marker(path: &str) -> String {
+    format!("<!--pb-posts:{path}-->")
+}
+
+/// The recent-reviews marker for the block at `path`.
+fn reviews_marker(path: &str) -> String {
+    format!("<!--pb-reviews:{path}-->")
+}
+
 /// See the marker constructors above.
 fn catlist_marker(path: &str) -> String {
     format!("<!--pb-catlist:{path}-->")
@@ -305,12 +326,26 @@ pub async fn expand_block_embeds(pool: &PgPool, blocks: &[PageBlock], html: &str
     }
     let featured = block_markers(html, "featured");
     let catlists = block_markers(html, "catlist");
-    if featured.is_empty() && catlists.is_empty() {
+    let grids = block_markers(html, "grid");
+    let post_markers = block_markers(html, "posts");
+    let review_markers = block_markers(html, "reviews");
+    if featured.is_empty()
+        && catlists.is_empty()
+        && grids.is_empty()
+        && post_markers.is_empty()
+        && review_markers.is_empty()
+    {
         return html.to_string();
     }
     let strip = |html: &str| {
         let mut out = html.to_string();
-        for (_, marker) in featured.iter().chain(catlists.iter()) {
+        for (_, marker) in featured
+            .iter()
+            .chain(catlists.iter())
+            .chain(grids.iter())
+            .chain(post_markers.iter())
+            .chain(review_markers.iter())
+        {
             out = out.replace(marker, "");
         }
         out
@@ -416,8 +451,205 @@ pub async fn expand_block_embeds(pool: &PgPool, blocks: &[PageBlock], html: &str
             .unwrap_or_default();
         out = out.replace(marker, &replacement);
     }
+
+    // Product grids (CMS_SPEC §10): manual picks resolve
+    // through the one catalogue batch the blog embeds
+    // use; each automatic feed — keyed by (source,
+    // count) — costs one query no matter how many grids
+    // ask for it.
+    if !grids.is_empty() {
+        let mut manual_ids: Vec<i64> = Vec::new();
+        let mut feeds: Vec<(String, i64)> = Vec::new();
+        for (path, _) in &grids {
+            if let Some(PageBlock::ProductGrid {
+                source,
+                count,
+                product_ids,
+                ..
+            }) = block_at_path(blocks, path)
+            {
+                if source == "manual" {
+                    manual_ids.extend(product_ids.iter().copied());
+                } else {
+                    let key = (source.clone(), *count);
+                    if !feeds.contains(&key) {
+                        feeds.push(key);
+                    }
+                }
+            }
+        }
+        let manual_products: HashMap<i64, Product> = if manual_ids.is_empty() {
+            HashMap::new()
+        } else {
+            match product_repository::catalog_products(pool, &manual_ids).await {
+                Ok(rows) => rows.into_iter().map(|row| (row.id, row)).collect(),
+                Err(e) => {
+                    tracing::error!("block grid product load failed: {e}");
+                    HashMap::new()
+                }
+            }
+        };
+        let mut feed_products: HashMap<(String, i64), Vec<Product>> = HashMap::new();
+        for (source, count) in &feeds {
+            let loaded = if source == "ranking" {
+                product_repository::find_ranking(pool, *count).await
+            } else {
+                product_repository::find_new_arrivals(pool, *count).await
+            };
+            match loaded {
+                Ok(rows) => {
+                    feed_products.insert((source.clone(), *count), rows);
+                }
+                Err(e) => {
+                    tracing::error!("block grid feed load failed: {e}");
+                }
+            }
+        }
+        for (path, marker) in &grids {
+            let replacement = match block_at_path(blocks, path) {
+                Some(PageBlock::ProductGrid {
+                    source,
+                    count,
+                    product_ids,
+                    ..
+                }) => {
+                    let picked: Vec<&Product> = if source == "manual" {
+                        product_ids
+                            .iter()
+                            .filter_map(|id| manual_products.get(id))
+                            .collect()
+                    } else {
+                        feed_products
+                            .get(&(source.clone(), *count))
+                            .map(|rows| rows.iter().collect())
+                            .unwrap_or_default()
+                    };
+                    if picked.is_empty() {
+                        String::new()
+                    } else {
+                        ProductGridBlockView {
+                            cards: picked
+                                .iter()
+                                .map(|product| BlogEmbedCard::new((*product).clone()))
+                                .collect(),
+                        }
+                        .render()
+                        .unwrap_or_default()
+                    }
+                }
+                _ => String::new(),
+            };
+            out = out.replace(marker, &replacement);
+        }
+    }
+
+    // Latest posts: one feed read at the largest count
+    // any block asks for; each block slices its share.
+    if !post_markers.is_empty() {
+        let max_count = post_markers
+            .iter()
+            .filter_map(|(path, _)| match block_at_path(blocks, path) {
+                Some(PageBlock::LatestPosts { count, .. }) => Some(*count),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let posts = match post_repository::list_live_for_feed(pool, max_count).await {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::error!("block posts load failed: {e}");
+                Vec::new()
+            }
+        };
+        for (path, marker) in &post_markers {
+            let replacement = match block_at_path(blocks, path) {
+                Some(PageBlock::LatestPosts { count, .. }) => {
+                    let items: Vec<LatestPostItem> = posts
+                        .iter()
+                        .take(usize::try_from(*count).unwrap_or(0))
+                        .map(|view| LatestPostItem {
+                            slug: view.post.slug.clone(),
+                            title: view.post.title.clone(),
+                            cover_thumb_path: view.post.cover_thumb_path(),
+                            excerpt: view.post.excerpt_or_derived(),
+                            published_label: view.post.published_label(),
+                        })
+                        .collect();
+                    if items.is_empty() {
+                        String::new()
+                    } else {
+                        LatestPostsBlockView { items }.render().unwrap_or_default()
+                    }
+                }
+                _ => String::new(),
+            };
+            out = out.replace(marker, &replacement);
+        }
+    }
+
+    // Recent reviews: the same one-read-then-slice shape.
+    if !review_markers.is_empty() {
+        let max_count = review_markers
+            .iter()
+            .filter_map(|(path, _)| match block_at_path(blocks, path) {
+                Some(PageBlock::RecentReviews { count, .. }) => Some(*count),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let reviews = match review_repository::find_recent_public(pool, max_count).await {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::error!("block reviews load failed: {e}");
+                Vec::new()
+            }
+        };
+        for (path, marker) in &review_markers {
+            let replacement = match block_at_path(blocks, path) {
+                Some(PageBlock::RecentReviews { count, .. }) => {
+                    let items: Vec<RecentReviewItem> = reviews
+                        .iter()
+                        .take(usize::try_from(*count).unwrap_or(0))
+                        .map(|review| RecentReviewItem {
+                            product_id: review.product_id,
+                            product_name: review.product_name.clone(),
+                            stars_pct: crate::models::review::stars_fill_percent(review.rating),
+                            excerpt: excerpt_of(&review.comment),
+                            date_label: crate::models::jst::jst_date_label(review.created_at),
+                        })
+                        .collect();
+                    if items.is_empty() {
+                        String::new()
+                    } else {
+                        RecentReviewsBlockView { items }
+                            .render()
+                            .unwrap_or_default()
+                    }
+                }
+                _ => String::new(),
+            };
+            out = out.replace(marker, &replacement);
+        }
+    }
     out
 }
+
+/// A review comment's card excerpt: the first
+/// [`REVIEW_EXCERPT_CHARS`] characters, with an ellipsis
+/// when the comment runs longer. Character-based, so a
+/// multi-byte comment never splits mid-character.
+fn excerpt_of(comment: &str) -> String {
+    let trimmed = comment.trim();
+    if trimmed.chars().count() <= REVIEW_EXCERPT_CHARS {
+        return trimmed.to_string();
+    }
+    let head: String = trimmed.chars().take(REVIEW_EXCERPT_CHARS).collect();
+    format!("{head}…")
+}
+
+/// How many characters of a review comment a
+/// 最新レビュー card shows.
+const REVIEW_EXCERPT_CHARS: usize = 120;
 
 /// Renders one featured product at feature size; the
 /// description is the product's own when it carries
@@ -573,6 +805,19 @@ fn render_one(block: &PageBlock, path: &str) -> String {
         .render()
         .unwrap_or_default(),
         PageBlock::CategoryList { .. } => catlist_marker(path),
+        PageBlock::ProductGrid { .. } => grid_marker(path),
+        PageBlock::LatestPosts { .. } => posts_marker(path),
+        PageBlock::RecentReviews { .. } => reviews_marker(path),
+        PageBlock::Newsletter { heading, note, .. } => NewsletterBlockView {
+            heading: if heading.is_empty() {
+                "メールマガジン登録".to_string()
+            } else {
+                heading.clone()
+            },
+            note: note.clone(),
+        }
+        .render()
+        .unwrap_or_default(),
         PageBlock::Group { children, .. } => format!(
             "<section class=\"pb-block pb-group\">{}</section>",
             render_level(children, path)
@@ -584,6 +829,55 @@ fn render_one(block: &PageBlock, path: &str) -> String {
 mod tests {
     use super::*;
     use crate::models::page_block::{BlockDesign, FaqItem, Visibility};
+
+    #[test]
+    fn feed_blocks_emit_their_markers() {
+        let html = render_marked(&[
+            PageBlock::ProductGrid {
+                source: "newest".to_string(),
+                count: 8,
+                product_ids: Vec::new(),
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            },
+            PageBlock::LatestPosts {
+                count: 3,
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            },
+            PageBlock::RecentReviews {
+                count: 3,
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            },
+        ]);
+        assert!(html.contains("<!--pb-grid:0-->"), "{html}");
+        assert!(html.contains("<!--pb-posts:1-->"), "{html}");
+        assert!(html.contains("<!--pb-reviews:2-->"), "{html}");
+    }
+
+    #[test]
+    fn newsletter_block_renders_the_form_with_default_heading() {
+        let html = render_marked(&[PageBlock::Newsletter {
+            heading: String::new(),
+            note: String::new(),
+            visibility: Visibility::All,
+            design: BlockDesign::default(),
+        }]);
+        assert!(html.contains("メールマガジン登録"));
+        assert!(html.contains(r#"action="/newsletter/subscribe""#));
+        assert!(html.contains(r#"name="email""#));
+    }
+
+    #[test]
+    fn review_excerpt_truncates_on_a_character_boundary() {
+        let short = excerpt_of("  良い商品でした  ");
+        assert_eq!(short, "良い商品でした");
+        let long = "あ".repeat(200);
+        let cut = excerpt_of(&long);
+        assert_eq!(cut.chars().count(), 121);
+        assert!(cut.ends_with('…'));
+    }
 
     #[test]
     fn hero_renders_headline_and_cta() {

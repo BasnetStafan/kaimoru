@@ -1,0 +1,16 @@
+{% if !items.is_empty() %}
+<div class="pb-reviews">
+    {% for item in items %}
+    <article class="pb-review-card">
+        <a href="/products/{{ item.product_id }}">
+            <span class="pb-review-product">{{ item.product_name }}</span>
+            <span class="stars-display"><span class="stars-bg">★★★★★</span><span class="stars-fg" style="width: {{ item.stars_pct }}%">★★★★★</span></span>
+            <span class="pb-review-date">{{ item.date_label }}</span>
+            {% if !item.excerpt.is_empty() %}
+            <span class="pb-review-excerpt">{{ item.excerpt }}</span>
+            {% endif %}
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,18 @@
+{% if !items.is_empty() %}
+<div class="pb-posts">
+    {% for item in items %}
+    <article class="pb-post-card">
+        <a href="/blog/{{ item.slug }}">
+            {% if let Some(path) = item.cover_thumb_path %}
+            <img src="{{ path }}" alt="" loading="lazy">
+            {% endif %}
+            <span class="pb-post-date">{{ item.published_label }}</span>
+            <span class="pb-post-title">{{ item.title }}</span>
+            {% if !item.excerpt.is_empty() %}
+            <span class="pb-post-excerpt">{{ item.excerpt }}</span>
+            {% endif %}
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}

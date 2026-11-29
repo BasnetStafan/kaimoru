@@ -33,6 +33,19 @@ pub async fn published_page(pool: &PgPool, slug: &str) -> Result<Option<ContentP
     content_page_repository::find_published_by_slug(pool, slug).await
 }
 
+/// Returns the published standard-layout page a
+/// homepage assignment names, or `None` when the ID
+/// names nothing, a draft or a landing page — the home
+/// controller treats every `None` the same way: the
+/// default homepage renders, so a stale assignment can
+/// never break the top page.
+pub async fn published_standard_page_by_id(
+    pool: &PgPool,
+    id: i64,
+) -> Result<Option<ContentPage>, AppError> {
+    content_page_repository::find_published_standard_by_id(pool, id).await
+}
+
 /// Returns the published custom page for a slug, or `None`
 /// when the slug is unknown, still a draft, or names a system
 /// page — `/pages/{slug}` resolves operator-created pages only.

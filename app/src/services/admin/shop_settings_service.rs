@@ -75,6 +75,9 @@ pub struct ShopSettingsInput {
     pub maintenance_mode: bool,
     /// The maintenance page's message.
     pub maintenance_message: String,
+    /// Homepage assignment as typed: the chosen page's
+    /// ID as a string, empty for the default homepage.
+    pub homepage_page_id: String,
 }
 
 impl From<&ShopSettings> for ShopSettingsInput {
@@ -95,6 +98,10 @@ impl From<&ShopSettings> for ShopSettingsInput {
             invoice_registration_number: settings.invoice_registration_number.clone(),
             maintenance_mode: settings.maintenance_mode,
             maintenance_message: settings.maintenance_message.clone(),
+            homepage_page_id: settings
+                .homepage_page_id
+                .map(|id| id.to_string())
+                .unwrap_or_default(),
         }
     }
 }
@@ -123,6 +130,20 @@ pub fn validate_settings(
     input: &ShopSettingsInput,
     current: &ShopSettings,
 ) -> Result<ShopSettings, Vec<FieldError>> {
+    // The homepage assignment parses here (shape only);
+    // that the named page exists, is published and is a
+    // standard page is the async check in
+    // [`check_homepage_assignment`], which the controller
+    // runs before the save.
+    let homepage_raw = input.homepage_page_id.trim();
+    let homepage_page_id = if homepage_raw.is_empty() {
+        None
+    } else {
+        match homepage_raw.parse::<i64>() {
+            Ok(id) if id > 0 => Some(id),
+            _ => None,
+        }
+    };
     let settings = ShopSettings {
         // The shipping/delivery section rides through from the
         // stored row: this form does not carry it.
@@ -157,8 +178,15 @@ pub fn validate_settings(
         invoice_registration_number: input.invoice_registration_number.trim().to_string(),
         maintenance_mode: input.maintenance_mode,
         maintenance_message: input.maintenance_message.trim().to_string(),
+        homepage_page_id,
     };
     let mut errors = Vec::new();
+    if !homepage_raw.is_empty() && settings.homepage_page_id.is_none() {
+        errors.push(FieldError::new(
+            "homepage_page_id",
+            "トップページの指定が不正です。",
+        ));
+    }
     if settings.shop_name.is_empty() {
         errors.push(FieldError::new("shop_name", "店舗名を入力してください。"));
     }
@@ -407,6 +435,9 @@ fn changed_fields(current: &ShopSettings, next: &ShopSettings) -> Vec<&'static s
     }
     if current.theme_content_width != next.theme_content_width {
         changed.push("theme_content_width");
+    }
+    if current.homepage_page_id != next.homepage_page_id {
+        changed.push("homepage_page_id");
     }
     changed
 }
@@ -751,5 +782,78 @@ pub fn validate_theme(
         Ok(settings)
     } else {
         Err(errors)
+    }
+}
+
+/// The homepage assignment's async half: the named page
+/// must exist, be published and be a standard-layout
+/// page. Anything else is a field error on
+/// `homepage_page_id` — a crafted submit naming a draft
+/// or a landing page is refused here, never stored, so
+/// the storefront's silent-fallback read never has to
+/// cover for a state the admin surface itself created.
+/// No assignment (`None`) is always fine.
+pub async fn check_homepage_assignment(
+    pool: &PgPool,
+    settings: &ShopSettings,
+) -> Result<Option<FieldError>, AppError> {
+    let Some(page_id) = settings.homepage_page_id else {
+        return Ok(None);
+    };
+    match crate::repositories::content_page_repository::find_published_standard_by_id(pool, page_id)
+        .await?
+    {
+        Some(_) => Ok(None),
+        None => Ok(Some(FieldError::new(
+            "homepage_page_id",
+            "トップページに使うページが見つかりません（公開済みの通常ページを選んでください）。",
+        ))),
+    }
+}
+
+/// The pages the homepage select may offer: published
+/// standard-layout pages, as (id, title, slug) in title
+/// order. The select's authority is the same predicate
+/// the storefront resolves with, so what the operator
+/// can pick is exactly what can ever render.
+pub async fn homepage_candidates(pool: &PgPool) -> Result<Vec<(i64, String, String)>, AppError> {
+    crate::repositories::content_page_repository::list_published_standard(pool).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A valid general-settings input over the fallback
+    /// row, with the homepage assignment under test.
+    fn input_with_homepage(raw: &str) -> ShopSettingsInput {
+        let current = ShopSettings::fallback();
+        let mut input = ShopSettingsInput::from(&current);
+        input.homepage_page_id = raw.to_string();
+        input
+    }
+
+    #[test]
+    fn homepage_assignment_parses_empty_valid_and_garbage() {
+        let current = ShopSettings::fallback();
+        let none = validate_settings(&input_with_homepage(""), &current)
+            .expect("empty assignment is valid");
+        assert_eq!(none.homepage_page_id, None);
+        let some =
+            validate_settings(&input_with_homepage("42"), &current).expect("a page id is valid");
+        assert_eq!(some.homepage_page_id, Some(42));
+        // ShopSettings carries no Debug derive (by
+        // design), so the error side is matched out.
+        let Err(errors) = validate_settings(&input_with_homepage("abc"), &current) else {
+            panic!("garbage must be a field error");
+        };
+        assert!(
+            errors.iter().any(|e| e.field == "homepage_page_id"),
+            "{errors:?}"
+        );
+        let Err(errors) = validate_settings(&input_with_homepage("-3"), &current) else {
+            panic!("a negative id must be a field error");
+        };
+        assert!(errors.iter().any(|e| e.field == "homepage_page_id"));
     }
 }

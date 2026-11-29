@@ -198,3 +198,76 @@ pub struct HtmlBlockView {
     /// The authored HTML (template renders it raw).
     pub html: String,
 }
+
+/// Renders `parts/blocks/product_grid.html`: catalogue
+/// cards in a grid (CMS_SPEC §10) — the same cards the
+/// blog embeds render, so price, stock and add-to-cart
+/// behaviour cannot drift from the catalogue's.
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/product_grid.html")]
+pub struct ProductGridBlockView {
+    /// The cards, in display order; empty renders
+    /// nothing (the expansion strips the block).
+    pub cards: Vec<crate::views::storefront::blog_embed::BlogEmbedCard>,
+}
+
+/// One post of the 新着記事 block.
+pub struct LatestPostItem {
+    /// The post's slug (the card's link target).
+    pub slug: String,
+    /// The post's title.
+    pub title: String,
+    /// The cover thumbnail path, when the post has a
+    /// cover image.
+    pub cover_thumb_path: Option<String>,
+    /// The excerpt (the post's own, else derived).
+    pub excerpt: String,
+    /// The published date label (JST).
+    pub published_label: String,
+}
+
+/// Renders `parts/blocks/latest_posts.html`: the newest
+/// live posts as cards (CMS_SPEC §10).
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/latest_posts.html")]
+pub struct LatestPostsBlockView {
+    /// The posts, newest first; empty renders nothing.
+    pub items: Vec<LatestPostItem>,
+}
+
+/// One review of the 最新レビュー block.
+pub struct RecentReviewItem {
+    /// The reviewed product's ID (the card's link).
+    pub product_id: i64,
+    /// The reviewed product's name.
+    pub product_name: String,
+    /// The star fill percentage for the rating.
+    pub stars_pct: i64,
+    /// The comment excerpt (truncated for the card).
+    pub excerpt: String,
+    /// The review's date label (JST).
+    pub date_label: String,
+}
+
+/// Renders `parts/blocks/recent_reviews.html`: the
+/// newest publicly displayable reviews (CMS_SPEC §10).
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/recent_reviews.html")]
+pub struct RecentReviewsBlockView {
+    /// The reviews, newest first; empty renders nothing.
+    pub items: Vec<RecentReviewItem>,
+}
+
+/// Renders `parts/blocks/newsletter.html`: the
+/// mail-magazine signup form (CMS_SPEC §10). The form
+/// posts to the newsletter endpoint; the view carries
+/// only the block's copy.
+#[derive(Template)]
+#[template(path = "storefront/parts/blocks/newsletter.html")]
+pub struct NewsletterBlockView {
+    /// The heading (the service substitutes the default
+    /// when the block's is empty).
+    pub heading: String,
+    /// The note under the heading; empty renders none.
+    pub note: String,
+}

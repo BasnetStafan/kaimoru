@@ -391,3 +391,48 @@ pub async fn helpful_voted(
     .await?;
     Ok(rows.into_iter().collect())
 }
+
+/// One row of the storefront's recent-reviews feed: a
+/// review joined to the product it belongs to, for the
+/// 最新レビュー content block (CMS_SPEC §10).
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct RecentReview {
+    /// The reviewed product's ID (the card's link target).
+    pub product_id: i64,
+    /// The reviewed product's name.
+    pub product_name: String,
+    /// The star rating (the column is a float; whole
+    /// and half stars occur).
+    pub rating: f64,
+    /// The review's comment text.
+    pub comment: String,
+    /// When the review was written (UTC; the view renders
+    /// the JST date label).
+    pub created_at: DateTime<Utc>,
+}
+
+/// Returns the newest publicly displayable reviews
+/// across the catalogue: the storefront's review
+/// visibility rule is `hidden_at IS NULL` (the same
+/// predicate `find_by_product` applies), joined to
+/// public products only — a review of an unpublished
+/// product never surfaces on a composed page. Every
+/// stored review is post-delivery by construction (the
+/// write path requires a delivered order), so no
+/// delivery filter belongs here.
+pub async fn find_recent_public(
+    pool: &PgPool,
+    limit: i64,
+) -> Result<Vec<RecentReview>, sqlx::Error> {
+    sqlx::query_as::<_, RecentReview>(
+        "SELECT r.product_id AS product_id, p.name AS product_name, \
+         r.rating AS rating, r.comment AS comment, \
+         r.created_at AS created_at \
+         FROM reviews r JOIN products p ON p.id = r.product_id \
+         WHERE r.hidden_at IS NULL AND p.status = 'public' \
+         ORDER BY r.created_at DESC, r.id DESC LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}

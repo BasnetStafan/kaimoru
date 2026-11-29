@@ -116,3 +116,33 @@ impl HeroView {
         }
     }
 }
+
+/// Renders `pages/home_composed.html`: the homepage an
+/// operator composed in the CMS (CMS_SPEC §10) — one
+/// published standard page's blocks inside the standard
+/// storefront chrome, served at `/` while the shop
+/// settings name it. The page's own title and meta
+/// description lead, exactly as on its `/pages/` URL;
+/// only the surrounding chrome and the flash header are
+/// the homepage's.
+#[derive(Template)]
+#[template(path = "storefront/pages/home_composed.html")]
+pub struct ComposedHomeView {
+    /// Shared header state (the homepage takes the flash).
+    pub header: Header,
+    /// The assigned page's title: the document title and
+    /// the page's (visually hidden) top heading.
+    pub title: String,
+    /// The resolved meta description (the page's own,
+    /// else the shop default; the controller resolves).
+    pub meta_description: String,
+    /// The page's rendered blocks (template-aware, via
+    /// the content page service).
+    pub body_html: String,
+    /// Whether the body is a builder block render: the
+    /// template then links the block stylesheet.
+    pub blocks_css: bool,
+    /// Per-item custom CSS, breakout-neutralised by the
+    /// controller; emitted as one `<style>` when non-empty.
+    pub custom_css: String,
+}

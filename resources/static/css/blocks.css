@@ -258,3 +258,88 @@
 .pb-group > .pb-design:last-child {
     margin-bottom: 0;
 }
+
+/* Homepage block pack (CMS_SPEC §10): post cards, review
+   cards and the newsletter form. Card chrome follows the
+   blog embed grid's language; everything sits inside the
+   block's own section spacing. */
+.pb-posts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.pb-post-card a {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.pb-post-card img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--r-lg);
+}
+
+.pb-post-date {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.pb-post-title {
+    font-weight: 700;
+}
+
+.pb-post-excerpt {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.pb-reviews {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.pb-review-card a {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.pb-review-product {
+    font-weight: 700;
+}
+
+.pb-review-date {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.pb-review-excerpt {
+    font-size: 0.9rem;
+}
+
+.pb-newsletter {
+    text-align: center;
+}
+
+.pb-newsletter-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 12px;
+}
+
+.pb-newsletter-form input {
+    min-width: min(320px, 100%);
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+}

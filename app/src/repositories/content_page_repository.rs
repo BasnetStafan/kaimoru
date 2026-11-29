@@ -51,6 +51,43 @@ pub async fn count_by_layout(pool: &PgPool, layout: &str) -> Result<i64, AppErro
         .map_err(|e| AppError::db("count content pages", e))
 }
 
+/// Returns the page a homepage assignment may resolve
+/// to: the row with this ID when it is published and
+/// standard-layout, else `None`. One predicate serves
+/// both callers — the settings save refuses anything
+/// else, and the home controller falls back silently on
+/// the same `None`, so the two can never disagree about
+/// what may render at `/`.
+pub async fn find_published_standard_by_id(
+    pool: &PgPool,
+    id: i64,
+) -> Result<Option<ContentPage>, AppError> {
+    sqlx::query_as::<_, ContentPage>(&format!(
+        "SELECT {PAGE_COLUMNS} FROM content_pages \
+         WHERE id = $1 AND status = 'published' AND layout = 'standard'"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| AppError::db("find homepage content page", e))
+}
+
+/// Lists the pages a homepage assignment may name:
+/// published standard-layout pages as (id, title, slug),
+/// in title order — the settings select's options.
+pub async fn list_published_standard(
+    pool: &PgPool,
+) -> Result<Vec<(i64, String, String)>, AppError> {
+    sqlx::query_as::<_, (i64, String, String)>(
+        "SELECT id, title, slug FROM content_pages \
+         WHERE status = 'published' AND layout = 'standard' \
+         ORDER BY title ASC, id ASC",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| AppError::db("list homepage candidate pages", e))
+}
+
 /// Returns one page by ID, or `None` when it does not exist.
 pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<ContentPage>, AppError> {
     sqlx::query_as::<_, ContentPage>(&format!(

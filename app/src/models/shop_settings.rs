@@ -89,6 +89,13 @@ pub struct ShopSettings {
     /// Theme content width key (CMS_SPEC §10): `narrow`,
     /// `standard` (the built-in) or `wide`.
     pub theme_content_width: String,
+    /// The content page the storefront homepage renders
+    /// (CMS_SPEC §10); `None` keeps the built-in default
+    /// homepage. Only a published standard-layout page
+    /// ever resolves — the home controller falls back to
+    /// the default homepage on any other state, so a
+    /// stored ID can never break the top page.
+    pub homepage_page_id: Option<i64>,
 }
 
 /// The fee triple the pricing path consumes, lifted out of
@@ -195,6 +202,7 @@ impl ShopSettings {
             theme_font: "noto".to_string(),
             theme_button_radius: "rounded".to_string(),
             theme_content_width: "standard".to_string(),
+            homepage_page_id: None,
         }
     }
 

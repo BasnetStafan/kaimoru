@@ -2259,6 +2259,168 @@ document.addEventListener("change", (event) => {
         });
 });
 
+// Code fields (CMS_SPEC §10): a textarea marked
+// `data-code-field` — the HTML block's field in the
+// page builder and the per-item custom CSS fields —
+// gets the code-editing treatment from this one module:
+// a monospace face (CSS), a live character count
+// against the `data-code-max` cap the server enforces,
+// and, where the markup carries a gutter element, line
+// numbers that track the text. The textarea's value is
+// the single source of truth: the gutter and the count
+// are display-only, recomputed from the value, and
+// never read back into any serialisation.
+//
+// Tab is the indent key inside these fields only (two
+// spaces; whole selected lines indent and outdent
+// together). Every other field keeps the browser's
+// focus order, and Escape blurs out of a code field,
+// so the keyboard can always leave. A programmatic
+// indent dispatches the same `input` event a keystroke
+// would, so the forms' preview, history and
+// unsaved-changes paths react identically.
+function refreshCodeField(textarea) {
+    const wrap = textarea.closest("[data-code-wrap]");
+    const gutter = wrap ? wrap.querySelector("[data-code-gutter]") : null;
+    if (gutter) {
+        const lines = textarea.value.split("\n").length;
+        if (gutter.dataset.lines !== String(lines)) {
+            const numbers = [];
+            for (let i = 1; i <= lines; i += 1) {
+                numbers.push(i);
+            }
+            gutter.textContent = numbers.join("\n");
+            gutter.dataset.lines = String(lines);
+        }
+        gutter.scrollTop = textarea.scrollTop;
+    }
+    const holder = textarea.closest(".pb-editor-field, label");
+    const count = holder ? holder.querySelector("[data-code-count]") : null;
+    if (count) {
+        const max = parseInt(textarea.dataset.codeMax || "0", 10);
+        // The server cap counts characters (Unicode
+        // scalars), not UTF-16 units — count the same
+        // way so the number never disagrees with it.
+        const len = Array.from(textarea.value).length;
+        count.textContent =
+            len.toLocaleString("ja-JP") +
+            (max > 0 ? " / " + max.toLocaleString("ja-JP") + " 文字" : "");
+        count.classList.toggle("is-over", max > 0 && len > max);
+    }
+}
+
+function refreshCodeFieldsIn(scope) {
+    if (!scope || !scope.querySelectorAll) {
+        return;
+    }
+    if (scope.matches && scope.matches("textarea[data-code-field]")) {
+        refreshCodeField(scope);
+    }
+    scope
+        .querySelectorAll("textarea[data-code-field]")
+        .forEach(refreshCodeField);
+}
+
+function indentCodeField(textarea, outdent) {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    if (!outdent && start === end) {
+        textarea.setRangeText("  ", start, end, "end");
+        return;
+    }
+    // Line-wise: the touched lines indent or outdent
+    // together; a selection ending exactly at a line
+    // start leaves that last line alone.
+    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+    let lineEnd = end;
+    if (lineEnd > lineStart && value[lineEnd - 1] === "\n") {
+        lineEnd -= 1;
+    }
+    const stop = value.indexOf("\n", lineEnd);
+    const blockEnd = stop === -1 ? value.length : stop;
+    let firstDelta = 0;
+    let totalDelta = 0;
+    const mapped = value
+        .slice(lineStart, blockEnd)
+        .split("\n")
+        .map((line, i) => {
+            if (outdent) {
+                const match = line.match(/^ {1,2}|^\t/);
+                const removed = match ? match[0].length : 0;
+                if (i === 0) {
+                    firstDelta = -removed;
+                }
+                totalDelta -= removed;
+                return line.slice(removed);
+            }
+            if (i === 0) {
+                firstDelta = 2;
+            }
+            totalDelta += 2;
+            return "  " + line;
+        });
+    textarea.setRangeText(mapped.join("\n"), lineStart, blockEnd, "end");
+    const newStart = Math.max(lineStart, start + firstDelta);
+    const newEnd = Math.max(newStart, end + totalDelta);
+    textarea.setSelectionRange(newStart, newEnd);
+}
+
+(() => {
+    const isCodeField = (el) =>
+        Boolean(el && el.matches && el.matches("textarea[data-code-field]"));
+    document.addEventListener("input", (event) => {
+        if (isCodeField(event.target)) {
+            refreshCodeField(event.target);
+        }
+    });
+    // Scroll does not bubble, but the capture phase
+    // still sees every element's scroll: keep an open
+    // gutter level with its textarea.
+    document.addEventListener(
+        "scroll",
+        (event) => {
+            if (isCodeField(event.target)) {
+                const wrap = event.target.closest("[data-code-wrap]");
+                const gutter = wrap
+                    ? wrap.querySelector("[data-code-gutter]")
+                    : null;
+                if (gutter) {
+                    gutter.scrollTop = event.target.scrollTop;
+                }
+            }
+        },
+        true
+    );
+    document.addEventListener("keydown", (event) => {
+        if (!isCodeField(event.target) || event.isComposing) {
+            return;
+        }
+        if (event.key === "Escape") {
+            // Tab is captured below, so Escape is the
+            // keyboard's way out of a code field. It is
+            // handled here, ahead of the workspace's own
+            // Escape (the full-screen exit): the first
+            // press leaves the field, the next press
+            // leaves full-screen.
+            event.target.blur();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (event.key !== "Tab") {
+            return;
+        }
+        event.preventDefault();
+        indentCodeField(event.target, event.shiftKey);
+        // The forms react to `input` (preview, history,
+        // the unsaved-changes guard) — an indent is an
+        // edit like any keystroke.
+        event.target.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    window.addEventListener("resize", () => refreshCodeFieldsIn(document));
+    refreshCodeFieldsIn(document);
+})();
+
 // Page builder block editor (CMS_SPEC §10): the shared
 // editor on the content-page and blog-post forms. The
 // server renders one fieldset per block (plus hidden
@@ -2542,6 +2704,17 @@ document.addEventListener("change", (event) => {
                 }
                 detailTitle.textContent = label;
             }
+            // Code mode belongs to the drilled-in block:
+            // any navigation away from it (back to the
+            // list, into another block, into the picker)
+            // leaves the mode — classes only, no state
+            // is lost by leaving.
+            if (
+                codeModeFs &&
+                (view !== "detail" || pathOf(codeModeFs) !== selectedPath)
+            ) {
+                exitCodeMode();
+            }
         };
         const openDetail = (path, scrollPreview) => {
             if (!fsAtPath(path)) {
@@ -2551,6 +2724,15 @@ document.addEventListener("change", (event) => {
             selectBlock(path, scrollPreview, false);
             if (detailBar) {
                 detailBar.scrollIntoView({ block: "nearest" });
+            }
+            const active = fsAtPath(path);
+            if (active) {
+                // A code field hidden in the list view
+                // re-syncs its gutter against the
+                // now-visible textarea.
+                window.requestAnimationFrame(() =>
+                    refreshCodeFieldsIn(active)
+                );
             }
         };
         // Back steps out one level: a child's drill-in
@@ -2787,6 +2969,27 @@ document.addEventListener("change", (event) => {
                     }
                 });
                 text = names.join("、");
+            } else if (type === "product_grid") {
+                const source = field(fs, "source");
+                if (source === "manual") {
+                    text =
+                        "手動 " +
+                        fs.querySelectorAll(
+                            "[data-grid-item]:not([data-grid-template])"
+                        ).length +
+                        "件";
+                } else {
+                    text =
+                        (source === "ranking" ? "人気 " : "新着 ") +
+                        (field(fs, "count") || "8") +
+                        "件";
+                }
+            } else if (type === "latest_posts") {
+                text = "記事 " + (field(fs, "count") || "3") + "件";
+            } else if (type === "newsletter") {
+                text = field(fs, "heading");
+            } else if (type === "recent_reviews") {
+                text = "レビュー " + (field(fs, "count") || "3") + "件";
             } else if (type === "group") {
                 text = childCards(fs).length + "件のブロック";
             }
@@ -2911,6 +3114,38 @@ document.addEventListener("change", (event) => {
                     );
                 });
                 return finish({ type, category_ids });
+            } else if (type === "product_grid") {
+                const product_ids = [];
+                fs.querySelectorAll(
+                    "[data-grid-item]:not([data-grid-template])"
+                ).forEach((row) => {
+                    const select = row.querySelector('[data-field="product_id"]');
+                    product_ids.push(
+                        parseInt(select ? select.value : "", 10) || 0
+                    );
+                });
+                return finish({
+                    type,
+                    source: field(fs, "source") || "newest",
+                    count: parseInt(field(fs, "count"), 10) || 8,
+                    product_ids,
+                });
+            } else if (type === "latest_posts") {
+                return finish({
+                    type,
+                    count: parseInt(field(fs, "count"), 10) || 3,
+                });
+            } else if (type === "newsletter") {
+                return finish({
+                    type,
+                    heading: field(fs, "heading"),
+                    note: field(fs, "note"),
+                });
+            } else if (type === "recent_reviews") {
+                return finish({
+                    type,
+                    count: parseInt(field(fs, "count"), 10) || 3,
+                });
                 } else if (type === "group") {
                 return finish({
                     type,
@@ -2964,6 +3199,7 @@ document.addEventListener("change", (event) => {
             box.appendChild(clone);
             pickerTarget = null;
             clone.querySelectorAll("[data-combobox]").forEach(wireCombobox);
+            refreshCodeFieldsIn(clone);
             serialize();
             pushHistory();
             openDetail(pathOf(clone), true);
@@ -3104,6 +3340,7 @@ document.addEventListener("change", (event) => {
             row.removeAttribute("data-slide-template");
             row.removeAttribute("data-column-template");
             row.removeAttribute("data-catlist-template");
+            row.removeAttribute("data-grid-template");
             container.appendChild(row);
             return row;
         };
@@ -3219,6 +3456,31 @@ document.addEventListener("change", (event) => {
                         }
                     }
                 );
+            } else if (type === "product_grid") {
+                setField(fs, "source", block.source || "newest");
+                setField(fs, "count", block.count || 8);
+                fillRows(
+                    fs,
+                    "[data-grid-items]",
+                    "[data-grid-item]:not([data-grid-template])",
+                    "[data-grid-template]",
+                    block.product_ids || [],
+                    (row, id) => {
+                        const select = row.querySelector(
+                            '[data-field="product_id"]'
+                        );
+                        if (select) {
+                            select.value = String(id);
+                        }
+                    }
+                );
+            } else if (type === "latest_posts") {
+                setField(fs, "count", block.count || 3);
+            } else if (type === "newsletter") {
+                setField(fs, "heading", block.heading);
+                setField(fs, "note", block.note);
+            } else if (type === "recent_reviews") {
+                setField(fs, "count", block.count || 3);
             } else if (type === "group") {
                 const box = ownOne(fs, "[data-pb-children]");
                 if (box) {
@@ -3277,6 +3539,7 @@ document.addEventListener("change", (event) => {
             applyView();
             restoring = false;
             serialize();
+            refreshCodeFieldsIn(list);
             syncHistoryButtons();
             // The rebuild fires no input events of its
             // own: tell the form (the unsaved-changes
@@ -3333,6 +3596,46 @@ document.addEventListener("change", (event) => {
             }
         });
 
+        // --- code mode -------------------------------------------------
+        // The HTML block's wide editing mode: a layout
+        // state on the workspace — the preview pane
+        // collapses, the drill-in takes the full width,
+        // the code field grows tall. Entering and
+        // leaving move classes only: no fieldset is
+        // rebuilt, the hidden JSON is untouched, and the
+        // live preview keeps following the same
+        // serialise-then-post path while the operator
+        // types. applyView retires the mode whenever the
+        // drill-in moves to another block or view, so at
+        // most one block is ever in code mode.
+        let codeModeFs = null;
+        const setCodeToggle = (fs, on) => {
+            const btn = ownOne(fs, "[data-pb-code-toggle]");
+            if (btn) {
+                btn.textContent = on ? "戻す" : "コードを広く編集";
+                btn.setAttribute("aria-pressed", on ? "true" : "false");
+            }
+        };
+        const exitCodeMode = () => {
+            if (codeModeFs) {
+                codeModeFs.classList.remove("pb-code-active");
+                setCodeToggle(codeModeFs, false);
+                codeModeFs = null;
+            }
+            root.classList.remove("pb-code-mode");
+        };
+        const enterCodeMode = (fs) => {
+            exitCodeMode();
+            codeModeFs = fs;
+            fs.classList.add("pb-code-active");
+            root.classList.add("pb-code-mode");
+            setCodeToggle(fs, true);
+            const ta = ownOne(fs, "textarea[data-code-field]");
+            if (ta) {
+                window.requestAnimationFrame(() => refreshCodeField(ta));
+            }
+        };
+
         // The header's item title follows the form's title
         // field as it is typed.
         const titleInput =
@@ -3374,6 +3677,18 @@ document.addEventListener("change", (event) => {
                 }
                 return;
             }
+            const codeBtn = event.target.closest("[data-pb-code-toggle]");
+            if (codeBtn) {
+                const fs = codeBtn.closest("fieldset[data-block-type]");
+                if (fs && list.contains(fs)) {
+                    if (codeModeFs === fs) {
+                        exitCodeMode();
+                    } else {
+                        enterCodeMode(fs);
+                    }
+                }
+                return;
+            }
             const deviceBtn = event.target.closest("[data-pb-device]");
             if (deviceBtn) {
                 setDevice(deviceBtn.dataset.pbDevice);
@@ -3392,6 +3707,7 @@ document.addEventListener("change", (event) => {
                 clone.classList.remove("pb-block-selected");
                 fs.after(clone);
                 rewireComboboxes(clone);
+                refreshCodeFieldsIn(clone);
                 serialize();
                 pushHistory();
                 openDetail(pathOf(clone), true);
@@ -3496,6 +3812,26 @@ document.addEventListener("change", (event) => {
             const catlistRemove = event.target.closest("[data-catlist-remove]");
             if (catlistRemove) {
                 catlistRemove.closest("[data-catlist-item]").remove();
+                serialize();
+                pushHistory();
+                return;
+            }
+            const gridAdd = event.target.closest("[data-grid-add]");
+            if (gridAdd) {
+                const container = gridAdd
+                    .closest("fieldset[data-block-type]")
+                    .querySelector("[data-grid-items]");
+                const row = cloneRow(container, "[data-grid-template]");
+                if (row) {
+                    rewireComboboxes(row);
+                }
+                serialize();
+                pushHistory();
+                return;
+            }
+            const gridRemove = event.target.closest("[data-grid-remove]");
+            if (gridRemove) {
+                gridRemove.closest("[data-grid-item]").remove();
                 serialize();
                 pushHistory();
                 return;

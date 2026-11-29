@@ -46,6 +46,20 @@ pub async fn record_signup(pool: &PgPool, user_id: i64, opted_in: bool) -> Resul
     apply_preference(pool, user_id, opted_in, SOURCE_SIGNUP).await
 }
 
+/// Source tag for a subscription taken from a メルマガ登録
+/// content block (CMS_SPEC §10): the member subscribed
+/// their own account address from a composed page.
+pub const SOURCE_NEWSLETTER_BLOCK: &str = "newsletter_block";
+
+/// Records a subscription from the メルマガ登録 block:
+/// the same consent write the signup checkbox performs
+/// (the current row flips and a history row is appended),
+/// tagged with the block as its source. Idempotent —
+/// subscribing twice keeps one subscription.
+pub async fn record_newsletter(pool: &PgPool, user_id: i64) -> Result<(), AppError> {
+    apply_preference(pool, user_id, true, SOURCE_NEWSLETTER_BLOCK).await
+}
+
 /// Syncs the consent record inside the caller's transaction:
 /// the profile edit writes the `users` row in the same unit,
 /// so a preference change and its consent record commit or

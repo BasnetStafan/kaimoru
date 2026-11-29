@@ -77,6 +77,10 @@ pub const COLUMNS_MAX: usize = 4;
 pub const COLUMN_TEXT_MAX_CHARS: usize = 5_000;
 /// Categories in one category-list block.
 pub const CATEGORY_LIST_MAX: usize = 8;
+/// The most products a 商品グリッド block may hold
+/// (manual picks, and the automatic feeds' largest
+/// count).
+pub const PRODUCT_GRID_MAX: usize = 12;
 /// Character cap for a featured product's manual
 /// description.
 pub const DESCRIPTION_MAX_CHARS: usize = 1_000;
@@ -139,6 +143,26 @@ pub const BLOCK_TYPES: &[(&str, &str, &str)] = &[
         "category_list",
         "カテゴリ一覧",
         "選んだカテゴリをカードで並べて表示します",
+    ),
+    (
+        "product_grid",
+        "商品グリッド",
+        "新着・人気・手動で選んだ商品をカードで並べます",
+    ),
+    (
+        "latest_posts",
+        "新着記事",
+        "ブログの新しい記事をカードで並べます",
+    ),
+    (
+        "newsletter",
+        "メルマガ登録",
+        "メールマガジン登録のフォームを表示します",
+    ),
+    (
+        "recent_reviews",
+        "最新レビュー",
+        "新しいレビューを抜粋で並べます",
     ),
     (
         "group",
@@ -620,6 +644,100 @@ pub enum PageBlock {
         #[serde(default, skip_serializing_if = "BlockDesign::is_default")]
         design: BlockDesign,
     },
+    /// A product grid fed by the catalogue: the newest
+    /// public products, the best sellers, or a hand-picked
+    /// list — rendered as the catalogue's own cards through
+    /// the expansion pipeline (CMS_SPEC §10).
+    ProductGrid {
+        /// The feed: `newest`, `ranking` or `manual`;
+        /// anything else normalises to `newest`.
+        #[serde(default)]
+        source: String,
+        /// How many products an automatic feed shows:
+        /// 4, 8 or 12 (anything else normalises to 8).
+        /// Manual mode ignores it — the list is the count.
+        #[serde(default)]
+        count: i64,
+        /// The hand-picked products' IDs, in display
+        /// order (manual mode only; kept, unused, in the
+        /// automatic modes so switching loses nothing).
+        #[serde(default)]
+        product_ids: Vec<i64>,
+        /// Where the block shows: it stays in the stored
+        /// list, the editor and revisions whatever the
+        /// value; `none` is skipped by every public render
+        /// and by excerpt derivation.
+        #[serde(default, skip_serializing_if = "Visibility::is_all")]
+        visibility: Visibility,
+        /// The block's design presets; omitted from the
+        /// serialisation when all-default.
+        #[serde(default, skip_serializing_if = "BlockDesign::is_default")]
+        design: BlockDesign,
+    },
+    /// The newest published blog posts as cards
+    /// (CMS_SPEC §10); renders nothing while no post is
+    /// live.
+    LatestPosts {
+        /// How many posts: 2, 3 or 4 (anything else
+        /// normalises to 3).
+        #[serde(default)]
+        count: i64,
+        /// Where the block shows: it stays in the stored
+        /// list, the editor and revisions whatever the
+        /// value; `none` is skipped by every public render
+        /// and by excerpt derivation.
+        #[serde(default, skip_serializing_if = "Visibility::is_all")]
+        visibility: Visibility,
+        /// The block's design presets; omitted from the
+        /// serialisation when all-default.
+        #[serde(default, skip_serializing_if = "BlockDesign::is_default")]
+        design: BlockDesign,
+    },
+    /// The mail-magazine signup form (CMS_SPEC §10). The
+    /// form posts to the newsletter endpoint, which
+    /// records consent through the member subscription
+    /// service — the block itself stores only copy.
+    Newsletter {
+        /// The form's heading; empty renders the default
+        /// 「メールマガジン登録」.
+        #[serde(default)]
+        heading: String,
+        /// The note under the heading; empty renders none.
+        #[serde(default)]
+        note: String,
+        /// Where the block shows: it stays in the stored
+        /// list, the editor and revisions whatever the
+        /// value; `none` is skipped by every public render
+        /// and by excerpt derivation.
+        #[serde(default, skip_serializing_if = "Visibility::is_all")]
+        visibility: Visibility,
+        /// The block's design presets; omitted from the
+        /// serialisation when all-default.
+        #[serde(default, skip_serializing_if = "BlockDesign::is_default")]
+        design: BlockDesign,
+    },
+    /// The newest publicly displayable reviews across the
+    /// catalogue (CMS_SPEC §10): product name, stars, an
+    /// excerpt and a link to the product. All stored
+    /// reviews are post-delivery by construction (the
+    /// write path enforces it); the read filters to
+    /// unhidden reviews of public products.
+    RecentReviews {
+        /// How many reviews: 3, 4 or 6 (anything else
+        /// normalises to 3).
+        #[serde(default)]
+        count: i64,
+        /// Where the block shows: it stays in the stored
+        /// list, the editor and revisions whatever the
+        /// value; `none` is skipped by every public render
+        /// and by excerpt derivation.
+        #[serde(default, skip_serializing_if = "Visibility::is_all")]
+        visibility: Visibility,
+        /// The block's design presets; omitted from the
+        /// serialisation when all-default.
+        #[serde(default, skip_serializing_if = "BlockDesign::is_default")]
+        design: BlockDesign,
+    },
     /// A container: child blocks rendered in order inside
     /// the group's own design wrapper (Shopify's
     /// section-with-blocks shape, one level deep — a
@@ -660,6 +778,10 @@ impl PageBlock {
             PageBlock::FeaturedProduct { .. } => "featured_product",
             PageBlock::Columns { .. } => "columns",
             PageBlock::CategoryList { .. } => "category_list",
+            PageBlock::ProductGrid { .. } => "product_grid",
+            PageBlock::LatestPosts { .. } => "latest_posts",
+            PageBlock::Newsletter { .. } => "newsletter",
+            PageBlock::RecentReviews { .. } => "recent_reviews",
             PageBlock::Group { .. } => "group",
         }
     }
@@ -686,6 +808,10 @@ impl PageBlock {
             | PageBlock::FeaturedProduct { visibility, .. }
             | PageBlock::Columns { visibility, .. }
             | PageBlock::CategoryList { visibility, .. }
+            | PageBlock::ProductGrid { visibility, .. }
+            | PageBlock::LatestPosts { visibility, .. }
+            | PageBlock::Newsletter { visibility, .. }
+            | PageBlock::RecentReviews { visibility, .. }
             | PageBlock::Group { visibility, .. } => *visibility,
         }
     }
@@ -707,6 +833,10 @@ impl PageBlock {
             | PageBlock::FeaturedProduct { design, .. }
             | PageBlock::Columns { design, .. }
             | PageBlock::CategoryList { design, .. }
+            | PageBlock::ProductGrid { design, .. }
+            | PageBlock::LatestPosts { design, .. }
+            | PageBlock::Newsletter { design, .. }
+            | PageBlock::RecentReviews { design, .. }
             | PageBlock::Group { design, .. } => design,
         }
     }
@@ -813,6 +943,29 @@ impl PageBlock {
             }),
             "category_list" => Some(PageBlock::CategoryList {
                 category_ids: Vec::new(),
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            }),
+            "product_grid" => Some(PageBlock::ProductGrid {
+                source: "newest".to_string(),
+                count: 8,
+                product_ids: Vec::new(),
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            }),
+            "latest_posts" => Some(PageBlock::LatestPosts {
+                count: 3,
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            }),
+            "newsletter" => Some(PageBlock::Newsletter {
+                heading: String::new(),
+                note: String::new(),
+                visibility: Visibility::All,
+                design: BlockDesign::default(),
+            }),
+            "recent_reviews" => Some(PageBlock::RecentReviews {
+                count: 3,
                 visibility: Visibility::All,
                 design: BlockDesign::default(),
             }),
@@ -1396,6 +1549,92 @@ pub fn validate_blocks(blocks: &[PageBlock]) -> Result<Vec<PageBlock>, String> {
                     design,
                 }
             }
+            PageBlock::ProductGrid {
+                source,
+                count,
+                product_ids,
+                visibility,
+                design,
+            } => {
+                let source = if source == "ranking" || source == "manual" {
+                    source
+                } else {
+                    "newest".to_string()
+                };
+                let count = if count == 4 || count == 12 { count } else { 8 };
+                if source == "manual" {
+                    if product_ids.is_empty() || product_ids.len() > PRODUCT_GRID_MAX {
+                        errors.push(format!(
+                            "{at}（商品グリッド）の商品は1〜{PRODUCT_GRID_MAX}件で選んでください。"
+                        ));
+                    }
+                    if product_ids.iter().any(|id| *id <= 0) {
+                        errors.push(format!("{at}（商品グリッド）の商品を選んでください。"));
+                    }
+                    let mut seen: Vec<i64> = Vec::new();
+                    if product_ids.iter().any(|id| {
+                        if seen.contains(id) {
+                            true
+                        } else {
+                            seen.push(*id);
+                            false
+                        }
+                    }) {
+                        errors.push(format!("{at}（商品グリッド）に同じ商品が重複しています。"));
+                    }
+                }
+                // The automatic modes keep the stored picks
+                // untouched: switching the source in the
+                // editor must not silently discard them.
+                PageBlock::ProductGrid {
+                    source,
+                    count,
+                    product_ids,
+                    visibility,
+                    design,
+                }
+            }
+            PageBlock::LatestPosts {
+                count,
+                visibility,
+                design,
+            } => {
+                let count = if count == 2 || count == 4 { count } else { 3 };
+                PageBlock::LatestPosts {
+                    count,
+                    visibility,
+                    design,
+                }
+            }
+            PageBlock::Newsletter {
+                heading,
+                note,
+                visibility,
+                design,
+            } => {
+                let heading = heading.trim().to_string();
+                let note = note.trim().to_string();
+                check_len(&heading, HEADLINE_MAX_CHARS, "見出し", &mut errors);
+                check_len(&note, TEXT_MAX_CHARS, "補足文", &mut errors);
+                PageBlock::Newsletter {
+                    heading,
+                    note,
+                    visibility,
+                    design,
+                }
+            }
+            PageBlock::RecentReviews {
+                count,
+                visibility,
+                design,
+            } => {
+                let count = if count == 4 || count == 6 { count } else { 3 };
+                PageBlock::RecentReviews {
+                    count,
+                    visibility,
+                    design,
+                }
+            }
             PageBlock::Group {
                 children,
                 visibility,
@@ -1513,6 +1752,14 @@ pub fn plain_text(blocks: &[PageBlock]) -> String {
                     }
                 }
             }
+            PageBlock::Newsletter { heading, note, .. } => {
+                if !heading.is_empty() {
+                    parts.push(heading.clone());
+                }
+                if !note.is_empty() {
+                    parts.push(note.clone());
+                }
+            }
             PageBlock::Group { children, .. } => {
                 let inner = plain_text(children);
                 if !inner.is_empty() {
@@ -1522,6 +1769,9 @@ pub fn plain_text(blocks: &[PageBlock]) -> String {
             PageBlock::Product { .. }
             | PageBlock::Category { .. }
             | PageBlock::CategoryList { .. }
+            | PageBlock::ProductGrid { .. }
+            | PageBlock::LatestPosts { .. }
+            | PageBlock::RecentReviews { .. }
             | PageBlock::Spacer { .. }
             | PageBlock::Html { .. } => {}
         }
@@ -1846,6 +2096,95 @@ mod tests {
             visibility: Visibility::All,
             design: BlockDesign::default(),
         }
+    }
+
+    /// The save path's composition: parse, then the
+    /// normalising validation (what the content services
+    /// run before anything is stored).
+    fn saved(json: &str) -> Result<Vec<PageBlock>, String> {
+        parse_blocks(json).and_then(|blocks| validate_blocks(&blocks))
+    }
+
+    #[test]
+    fn block_types_cover_the_nineteen_types() {
+        assert_eq!(BLOCK_TYPES.len(), 19);
+        for key in [
+            "product_grid",
+            "latest_posts",
+            "newsletter",
+            "recent_reviews",
+        ] {
+            assert!(PageBlock::empty(key).is_some(), "missing empty for {key}");
+        }
+    }
+
+    #[test]
+    fn product_grid_manual_mode_requires_picks_without_duplicates() {
+        let base = r#"[{"type":"product_grid","source":"manual","product_ids":[]}]"#;
+        assert!(saved(base).is_err());
+        let dup = r#"[{"type":"product_grid","source":"manual","product_ids":[3,3]}]"#;
+        assert!(saved(dup).is_err());
+        let ok = saved(r#"[{"type":"product_grid","source":"manual","product_ids":[3,5]}]"#)
+            .expect("valid manual grid");
+        match &ok[0] {
+            PageBlock::ProductGrid {
+                source,
+                product_ids,
+                ..
+            } => {
+                assert_eq!(source, "manual");
+                assert_eq!(product_ids, &vec![3, 5]);
+            }
+            other => panic!("expected product grid, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn product_grid_normalises_source_and_count_and_keeps_picks() {
+        let blocks =
+            saved(r#"[{"type":"product_grid","source":"weird","count":7,"product_ids":[9]}]"#)
+                .expect("normalising grid");
+        match &blocks[0] {
+            PageBlock::ProductGrid {
+                source,
+                count,
+                product_ids,
+                ..
+            } => {
+                assert_eq!(source, "newest");
+                assert_eq!(*count, 8);
+                assert_eq!(product_ids, &vec![9]);
+            }
+            other => panic!("expected product grid, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn feed_block_counts_normalise_to_their_sets() {
+        let posts = saved(r#"[{"type":"latest_posts","count":9}]"#).expect("posts");
+        match &posts[0] {
+            PageBlock::LatestPosts { count, .. } => assert_eq!(*count, 3),
+            other => panic!("expected latest posts, got {other:?}"),
+        }
+        let reviews = saved(r#"[{"type":"recent_reviews","count":6}]"#).expect("reviews");
+        match &reviews[0] {
+            PageBlock::RecentReviews { count, .. } => assert_eq!(*count, 6),
+            other => panic!("expected recent reviews, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn newsletter_copy_is_capped_and_feeds_plain_text() {
+        let long_heading = "あ".repeat(121);
+        let json = format!(r#"[{{"type":"newsletter","heading":"{long_heading}","note":""}}]"#);
+        assert!(saved(&json).is_err());
+        let blocks = saved(
+            r#"[{"type":"newsletter","heading":"新着をお届け","note":"週に1回だけ送ります"}]"#,
+        )
+        .expect("newsletter");
+        let text = plain_text(&blocks);
+        assert!(text.contains("新着をお届け"));
+        assert!(text.contains("週に1回だけ送ります"));
     }
 
     #[test]

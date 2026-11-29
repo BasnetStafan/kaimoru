@@ -28,7 +28,7 @@ use crate::services::admin::shop_settings_service::{
 };
 use crate::session::CurrentAdmin;
 use crate::validation::field_error;
-use crate::views::admin::shop_settings::{ShopSettingsView, ThemeSettingsView};
+use crate::views::admin::shop_settings::{HomepageOption, ShopSettingsView, ThemeSettingsView};
 
 /// Routes for the shop settings surface: the words form and
 /// the shipping/delivery form are separate posts on the same
@@ -84,6 +84,12 @@ pub struct ShopSettingsForm {
     maintenance_mode: Option<String>,
     /// The maintenance page's message.
     maintenance_message: Option<String>,
+    /// Homepage assignment: the chosen page's ID, empty
+    /// for the default homepage. An older form without
+    /// the field submits nothing, which the caller
+    /// resolves to the stored assignment (the signature
+    /// rule: a missing field never clears a setting).
+    homepage_page_id: Option<String>,
     /// The one-time form ticket minted when this page was
     /// rendered (see `form_ticket_service`); empty when a
     /// client posts without rendering the page, which the
@@ -102,6 +108,7 @@ impl ShopSettingsForm {
         self,
         mail_signature: String,
         invoice_registration_number: String,
+        homepage_page_id: String,
     ) -> ShopSettingsInput {
         ShopSettingsInput {
             shop_name: self.shop_name,
@@ -118,6 +125,7 @@ impl ShopSettingsForm {
             invoice_registration_number,
             maintenance_mode: self.maintenance_mode.as_deref() == Some("on"),
             maintenance_message: self.maintenance_message.clone().unwrap_or_default(),
+            homepage_page_id,
         }
     }
 }
@@ -145,6 +153,29 @@ async fn settings_ticket(pool: &PgPool, session: &Session) -> String {
     crate::services::form_ticket_service::issue(session, SETTINGS_TICKET_SCOPE, stamp).await
 }
 
+/// The homepage select's options for one render: the
+/// published standard pages, with the option the given
+/// raw value names marked selected. A failed candidate
+/// read logs and degrades to no options (the select then
+/// offers only the default) — the settings page must
+/// never fail over a decoration.
+async fn homepage_options(pool: &PgPool, selected_raw: &str) -> Vec<HomepageOption> {
+    match shop_settings_service::homepage_candidates(pool).await {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|(id, title, slug)| HomepageOption {
+                value: id.to_string(),
+                label: format!("{title}（/pages/{slug}）"),
+                selected: selected_raw == id.to_string(),
+            })
+            .collect(),
+        Err(e) => {
+            tracing::error!("homepage candidate read failed: {e}");
+            Vec::new()
+        }
+    }
+}
+
 /// The stale-save refusal shared by both section saves:
 /// the flash explains, the reloaded page shows the
 /// current values.
@@ -168,6 +199,8 @@ pub async fn page(
                 payment_methods_label(),
             );
             view.form_ticket = settings_ticket(&pool, &session).await;
+            view.homepage_options =
+                homepage_options(&pool, &view.values.homepage_page_id.clone()).await;
             render(view)
         }
         Err(e) => db_error("shop settings", e),
@@ -213,7 +246,23 @@ pub async fn update(
             Err(e) => return db_error("shop settings", e),
         },
     };
-    let input: ShopSettingsInput = form.into_input(mail_signature, invoice_registration_number);
+    // Same rule for the homepage assignment: an older
+    // form without the field keeps the stored assignment.
+    let homepage_page_id = match form.homepage_page_id.clone() {
+        Some(value) => value,
+        None => match shop_settings_service::get_settings(&pool).await {
+            Ok(current) => current
+                .homepage_page_id
+                .map(|id| id.to_string())
+                .unwrap_or_default(),
+            Err(e) => return db_error("shop settings", e),
+        },
+    };
+    let input: ShopSettingsInput = form.into_input(
+        mail_signature,
+        invoice_registration_number,
+        homepage_page_id,
+    );
     // The validator merges onto the stored row, so the
     // shipping section (not this form's concern) rides through.
     let current = match shop_settings_service::get_settings(&pool).await {
@@ -245,10 +294,35 @@ pub async fn update(
             view.mail_signature_error = field_error(&errors, "mail_signature");
             view.invoice_number_error = field_error(&errors, "invoice_registration_number");
             view.maintenance_message_error = field_error(&errors, "maintenance_message");
+            view.homepage_page_id_error = field_error(&errors, "homepage_page_id");
             view.form_ticket = settings_ticket(&pool, &session).await;
+            view.homepage_options =
+                homepage_options(&pool, &view.values.homepage_page_id.clone()).await;
             return render(view);
         }
     };
+    // The assignment's async half: the named page must
+    // exist, be published and be standard-layout. A
+    // refusal re-renders the form with the one error, the
+    // validation path's shape.
+    match shop_settings_service::check_homepage_assignment(&pool, &settings).await {
+        Ok(None) => {}
+        Ok(Some(error)) => {
+            let mut view = ShopSettingsView::new(
+                layout_for(&pool, &admin, &session).await,
+                input,
+                ShippingSettingsInput::from_settings(&current),
+                PointsSettingsInput::from_settings(&current),
+                payment_methods_label(),
+            );
+            view.homepage_page_id_error = Some(error.message.clone());
+            view.form_ticket = settings_ticket(&pool, &session).await;
+            view.homepage_options =
+                homepage_options(&pool, &view.values.homepage_page_id.clone()).await;
+            return render(view);
+        }
+        Err(e) => return db_error("shop settings homepage check", e),
+    }
     match shop_settings_service::update_settings(&pool, admin.id, &settings, expected).await {
         Ok(()) => {
             set_flash(&session, "店舗設定を保存しました").await;

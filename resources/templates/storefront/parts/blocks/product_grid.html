@@ -1,0 +1,7 @@
+{% if !cards.is_empty() %}
+<div class="product-grid blog-embed-grid">
+    {% for card in cards %}
+    {% include "storefront/parts/blog_embed_product.html" %}
+    {% endfor %}
+</div>
+{% endif %}

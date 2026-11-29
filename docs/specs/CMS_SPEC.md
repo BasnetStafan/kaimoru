@@ -674,6 +674,131 @@ owner's explicit direction (D5 reversed — see below).
     and every editor behaviour and selector is
     unchanged.
 
+### Homepage assignment and the homepage block pack (added 2026-11-29)
+
+The owner's correction of the same day: templates and
+blocks are not a pages-only concern — a composed page
+can BE the homepage. Built as an assignment, not a new
+page kind:
+
+- **Assignment.** Migration 56 adds
+  `shop_settings.homepage_page_id` (`BIGINT NULL`,
+  `ON DELETE SET NULL`). The general shop-settings page
+  (AREA_SETTINGS) carries a トップページに使うページ
+  select listing published standard-layout pages plus
+  「デフォルト（従来のトップページ）」. The save validates
+  in two halves: the value's shape in the synchronous
+  validator, and — before the write — that the named
+  page exists, is published and is standard-layout
+  (anything else is a field error and stores nothing, so
+  a crafted submit naming a draft or a landing page is
+  refused at the door). The field follows the page's
+  signature rule: a form that does not carry it keeps
+  the stored assignment.
+- **Resolution at `/`.** When the assignment names a
+  published standard page, `/` renders that page's
+  effective blocks (template-aware, the same resolution
+  as `/pages/{slug}`) inside the standard storefront
+  chrome, with the page's title and meta description
+  (the shop default when the page has none) and its
+  per-item custom CSS. Every other state — no
+  assignment, a draft, a deleted row, a landing page, a
+  failed read — renders the default homepage exactly as
+  before: the fallback is silent and total, because the
+  top page must never break over a settings value. The
+  assigned page keeps answering at its own `/pages/`
+  URL. Settings reads ride the existing ~60-second
+  shop-settings cache; admin saves invalidate it at
+  once, and the page resolution itself is a per-request
+  read, so unpublishing takes effect immediately.
+- **Four homepage-grade blocks (19 types in total).**
+  All four honour design settings, device visibility,
+  group nesting and the editor's picker/rail/hints, and
+  all catalogue data flows through the expansion
+  pipeline's batch discipline (markers in the marked
+  render, resolved after):
+  - `product_grid` 商品グリッド — a source select:
+    `newest` (newest public products), `ranking` (best
+    sellers first — the catalogue's own ranking query),
+    or `manual` (1–12 hand-picked products via the
+    searchable combobox rows; empty or duplicated picks
+    are form errors). Automatic modes take a count of
+    4/8/12 and keep any stored picks untouched, so
+    switching sources loses nothing. Cards are the
+    catalogue's own embed cards — price, stock and
+    add-to-cart identical by construction. One batch
+    load serves every manual grid on the page; each
+    automatic feed costs one query per (source, count).
+  - `latest_posts` 新着記事 — the newest live posts
+    (2/3/4), one feed read at the largest requested
+    count, sliced per block; cover thumbnail, date,
+    title and excerpt, linking to `/blog/{slug}`;
+    renders nothing while no post is live.
+  - `newsletter` メルマガ登録 — a heading, a note and
+    the signup form. There is deliberately NO parallel
+    subscription path: mail subscriptions are member
+    consent records, so the form posts to
+    `POST /newsletter/subscribe`, which records consent
+    through the same subscription service as the signup
+    checkbox and MyPage (source `newsletter_block`)
+    when a signed-in member submits their OWN account
+    address. A member submitting a different address is
+    refused with an explanation (consent must come from
+    the address's owner); a guest is routed to signup,
+    which collects the same consent. No guest
+    subscription store exists or was added.
+  - `recent_reviews` 最新レビュー — the newest publicly
+    displayable reviews (3/4/6): the storefront's
+    visibility rule (`hidden_at IS NULL`) on public
+    products, one read sliced per block; product name,
+    star rating, a 120-character excerpt and the date,
+    linking to the product. Every stored review is
+    post-delivery by construction (the write path
+    requires a delivered order), so no delivery filter
+    applies at read. Renders nothing when none exist.
+
+### Code-editing mode for the HTML block (added 2026-11-29)
+
+The `html` block's field is a code field, and the
+per-item custom CSS fields share the treatment. No
+library was adopted — plain CSS/JS only, and the CSP
+is untouched:
+
+- **Code fields.** A textarea marked `data-code-field`
+  (with `data-code-max` naming its server cap) renders
+  in a monospace stack with a synced line-number
+  gutter (display-only; the textarea's value stays the
+  single source of truth and the gutter never enters
+  serialization), a live character count against the
+  cap (code points, matching the server's
+  `chars().count()`; a warning style over the cap —
+  the server still refuses oversize on save), and Tab
+  handling: Tab inserts two spaces at the caret or
+  indents every selected line, Shift+Tab outdents,
+  intercepted ONLY inside code fields (Escape blurs
+  the field first, so focus is never trapped). The
+  gutter is an absolutely-positioned overlay so its
+  content can never stretch the field taller than the
+  textarea; the script keeps its scroll offset equal
+  to the textarea's.
+- **Wide mode.** The HTML block's drill-in carries a
+  コードを広く編集 toggle. It switches the editor
+  workspace to a single column (preview pane hidden,
+  the code field ~60vh tall) for that one block;
+  the same toggle （戻す） restores the two-pane
+  layout. It is layout state only — serialization,
+  the debounced live preview, undo history and the
+  unsaved-changes guard run exactly as before — and
+  it exits whenever the drill-in selection changes.
+  It works for an HTML block inside a group and in
+  the template editor, and composes with full-screen
+  mode.
+- **Custom CSS fields.** The page and post forms'
+  カスタムCSS textareas carry the same code-field
+  marker: monospace, Tab handling and the count
+  against their 20,000-character cap. No wide mode
+  there — they live outside the editor workspace.
+
 Verification: `scripts/tests/test_page_builder.sh` with
 `test_landing_pages.sh`, `test_cms_blog.sh` and
 `test_mcp.sh` as regressions.

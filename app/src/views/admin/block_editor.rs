@@ -25,8 +25,8 @@
 //! wrapped `<select>` carrying the value.
 
 use crate::models::page_block::{
-    BLOCK_TYPES, BlockBackground, BlockDesign, BlockWidth, PadStep, PageBlock, Visibility,
-    stored_blocks, type_description, type_label,
+    BLOCK_TYPES, BlockBackground, BlockDesign, BlockWidth, HTML_MAX_CHARS, PadStep, PageBlock,
+    Visibility, stored_blocks, type_description, type_label,
 };
 use crate::models::{ProductCategory, ProductOption};
 use crate::util::xml::escape_xml;
@@ -301,6 +301,29 @@ fn hint(block: &PageBlock, products: &[ProductOption], categories: &[ProductCate
             .first()
             .map(|item| item.title.clone())
             .unwrap_or_default(),
+        PageBlock::ProductGrid {
+            source,
+            count,
+            product_ids,
+            ..
+        } => {
+            if source == "manual" {
+                format!("手動 {}件", product_ids.len())
+            } else if source == "ranking" {
+                format!("人気 {count}件")
+            } else {
+                format!("新着 {count}件")
+            }
+        }
+        PageBlock::LatestPosts { count, .. } => format!("記事 {count}件"),
+        PageBlock::Newsletter { heading, .. } => {
+            if heading.is_empty() {
+                "メールマガジン登録".to_string()
+            } else {
+                heading.clone()
+            }
+        }
+        PageBlock::RecentReviews { count, .. } => format!("レビュー {count}件"),
         PageBlock::Group { children, .. } => format!("{}件のブロック", children.len()),
         PageBlock::CategoryList { category_ids, .. } => category_ids
             .iter()
@@ -359,6 +382,29 @@ fn area_field(field: &str, label: &str, value: &str, rows: u32) -> String {
     format!(
         "<label class=\"pb-editor-field\">{label}<textarea data-field=\"{field}\" \
          rows=\"{rows}\">{}</textarea></label>",
+        e(value)
+    )
+}
+
+/// A labelled code textarea bound to one block field:
+/// the HTML block's field, carrying the wide-editing
+/// toggle, the line-number gutter and the character
+/// count the editor script keeps in step (CMS_SPEC
+/// §10). The gutter and the count are display-only —
+/// the textarea stays the one value the script
+/// serialises, and its `data-code-max` mirrors the
+/// server cap the save still enforces.
+fn code_area_field(field: &str, label: &str, value: &str, rows: u32, max: usize) -> String {
+    format!(
+        "<div class=\"pb-editor-field\"><div class=\"pb-code-head\">\
+         <span class=\"pb-editor-field-label\">{label}</span>\
+         <button type=\"button\" class=\"secondary-button pb-code-toggle\" \
+         data-pb-code-toggle aria-pressed=\"false\">コードを広く編集</button></div>\
+         <div class=\"code-field\" data-code-wrap>\
+         <div class=\"code-gutter\" data-code-gutter aria-hidden=\"true\">1</div>\
+         <textarea data-field=\"{field}\" data-code-field data-code-max=\"{max}\" \
+         rows=\"{rows}\" wrap=\"off\" spellcheck=\"false\">{}</textarea></div>\
+         <span class=\"code-count\" data-code-count></span></div>",
         e(value)
     )
 }
@@ -523,7 +569,13 @@ fn fields(block: &PageBlock, products: &[ProductOption], categories: &[ProductCa
                 "<p class=\"pb-html-warning\">入力したHTMLがそのまま表示されます（整形・無害化されません）。\
                  レイアウトが崩れたり、予期しない表示になる場合があります。</p>",
             );
-            out.push_str(&area_field("html", "HTML（そのまま表示）", html, 8));
+            out.push_str(&code_area_field(
+                "html",
+                "HTML（そのまま表示）",
+                html,
+                8,
+                HTML_MAX_CHARS,
+            ));
             out
         }
         PageBlock::Slideshow { slides, .. } => {
@@ -584,6 +636,67 @@ fn fields(block: &PageBlock, products: &[ProductOption], categories: &[ProductCa
             );
             out
         }
+        PageBlock::ProductGrid {
+            source,
+            count,
+            product_ids,
+            ..
+        } => {
+            let sel = |want: &str| if source == want { " selected" } else { "" };
+            let csel = |want: i64| if *count == want { " selected" } else { "" };
+            let mut out = format!(
+                "<label class=\"pb-editor-field\">表示する商品<select data-field=\"source\">\
+                 <option value=\"newest\"{}>新着</option>\
+                 <option value=\"ranking\"{}>人気</option>\
+                 <option value=\"manual\"{}>手動で選ぶ</option></select></label>\
+                 <label class=\"pb-editor-field\">表示件数（自動のとき）<select data-field=\"count\">\
+                 <option value=\"4\"{}>4件</option><option value=\"8\"{}>8件</option>\
+                 <option value=\"12\"{}>12件</option></select></label>",
+                sel("newest"),
+                sel("ranking"),
+                sel("manual"),
+                csel(4),
+                csel(8),
+                csel(12),
+            );
+            out.push_str("<div class=\"pb-grid-items\" data-grid-items>");
+            for id in product_ids {
+                out.push_str(&grid_item_fields(*id, products, false));
+            }
+            out.push_str(&grid_item_fields(0, products, true));
+            out.push_str("</div>");
+            out.push_str(
+                "<button type=\"button\" class=\"secondary-button\" data-grid-add>商品を追加</button>",
+            );
+            out
+        }
+        PageBlock::LatestPosts { count, .. } => {
+            let csel = |want: i64| if *count == want { " selected" } else { "" };
+            format!(
+                "<label class=\"pb-editor-field\">表示件数<select data-field=\"count\">\
+                 <option value=\"2\"{}>2件</option><option value=\"3\"{}>3件</option>\
+                 <option value=\"4\"{}>4件</option></select></label>",
+                csel(2),
+                csel(3),
+                csel(4),
+            )
+        }
+        PageBlock::Newsletter { heading, note, .. } => {
+            let mut out = text_field("heading", "見出し", heading, "メールマガジン登録");
+            out.push_str(&text_field("note", "補足文", note, ""));
+            out
+        }
+        PageBlock::RecentReviews { count, .. } => {
+            let csel = |want: i64| if *count == want { " selected" } else { "" };
+            format!(
+                "<label class=\"pb-editor-field\">表示件数<select data-field=\"count\">\
+                 <option value=\"3\"{}>3件</option><option value=\"4\"{}>4件</option>\
+                 <option value=\"6\"{}>6件</option></select></label>",
+                csel(3),
+                csel(4),
+                csel(6),
+            )
+        }
         PageBlock::Group { children, .. } => {
             // The group's only field is its child list:
             // one nested fieldset per child (the same
@@ -603,6 +716,27 @@ fn fields(block: &PageBlock, products: &[ProductOption], categories: &[ProductCa
             out
         }
     }
+}
+
+/// One manual grid pick's editor row; the `template`
+/// row is the script's clone source, as with the
+/// category list's rows.
+pub fn grid_item_fields(product_id: i64, products: &[ProductOption], template: bool) -> String {
+    let options: Vec<(i64, &str)> = products.iter().map(|p| (p.id, p.name.as_str())).collect();
+    let mut out = String::new();
+    out.push_str(&format!(
+        "<div class=\"pb-grid-item-edit\" data-grid-item{}>",
+        if template {
+            " data-grid-template hidden"
+        } else {
+            ""
+        }
+    ));
+    out.push_str(&picker_field("product_id", "商品", &options, product_id));
+    out.push_str(
+        "<button type=\"button\" class=\"secondary-button\" data-grid-remove>この商品を削除</button></div>",
+    );
+    out
 }
 
 /// One slide's editor row. The `template` row is the
@@ -764,5 +898,36 @@ mod tests {
         assert_eq!(hint(&blocks[2], &[], &[]), "ID: 7");
         assert_eq!(hint(&blocks[3], &[], &[]), "お知らせ 本文");
         assert_eq!(hint(&blocks[4], &[], &[]), "見出し");
+    }
+
+    #[test]
+    fn html_fieldset_renders_the_code_editing_hooks() {
+        let json = "[{\"type\":\"html\",\"html\":\"<p>hi</p>\"}]";
+        let data = build(json, &[], &[]);
+        // The wide-editing toggle, the code field with
+        // its cap, the gutter and the count — on the
+        // block's own fieldset and on the add-block
+        // template the script clones, so a block added
+        // in the browser arrives fully wired.
+        assert!(data.editor_html.contains("data-pb-code-toggle"));
+        assert!(data.editor_html.contains("data-code-field"));
+        assert!(data.editor_html.contains("data-code-max=\"20000\""));
+        assert!(data.editor_html.contains("data-code-gutter"));
+        assert!(data.editor_html.contains("data-code-count"));
+        assert!(data.templates_html.contains("data-pb-code-toggle"));
+        assert!(data.templates_html.contains("data-code-gutter"));
+    }
+
+    #[test]
+    fn only_the_html_block_carries_code_hooks() {
+        let json = "[{\"type\":\"rich_text\",\"body\":\"本文\"},\
+                     {\"type\":\"hero\",\"headline\":\"見出し\",\"subtext\":\"\",\
+                      \"image_path\":\"\",\"cta_label\":\"\",\"cta_url\":\"\"}]";
+        let data = build(json, &[], &[]);
+        // Other types' fields stay plain textareas: the
+        // code hooks live only in the HTML block's own
+        // fieldset, never in a neighbour's.
+        assert!(!data.editor_html.contains("data-pb-code-toggle"));
+        assert!(!data.editor_html.contains("data-code-field"));
     }
 }

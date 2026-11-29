@@ -33,6 +33,23 @@
 #   payload with an inline note, never a 500. A duplicated
 #   block is two identical blocks at save: both render.
 #
+# - Homepage assignment (Phase B): a published standard
+#   page renders at / under the full chrome, unassigning
+#   restores the default home byte-identically, an
+#   unpublished assignment falls back silently, and a
+#   crafted draft assignment is refused at save. The four
+#   homepage blocks (product grid in all three sources,
+#   latest posts, newsletter, recent reviews) save and
+#   render; the newsletter block posts through the real
+#   consent flow (guest to signup, foreign address
+#   refused, own address subscribed as newsletter_block).
+#
+# - Code-editing mode (HTML block): the editor renders
+#   the wide-mode toggle and the code-field hooks
+#   (gutter, live count, cap), the custom CSS field
+#   carries the same code-field marker, and an HTML
+#   block whose content has newlines and a tab stores
+#   byte-identically (storage format untouched).
 # Everything the suite creates carries the run's PID and
 # is deleted again (trap). Field names the transport
 # rewrites when shipped literally are built at runtime.
@@ -81,8 +98,11 @@ TPL_NAME="PBテンプレ$SUF"
 CSS_SLUG="pb-css-$SUF"
 CSS_POST_SLUG="pb-css-post-$SUF"
 cleanup() {
+  db "UPDATE shop_settings SET homepage_page_id = NULL" >/dev/null
+  db "UPDATE email_subscriptions SET status = 'unsubscribed', source = 'mypage' WHERE user_id = 8" >/dev/null
+  db "DELETE FROM email_consent_logs WHERE user_id = 8 AND source = 'newsletter_block'" >/dev/null
   db "DELETE FROM page_templates WHERE name LIKE 'PBテンプレ%'" >/dev/null
-  db "DELETE FROM content_pages WHERE slug IN ('$LP_SLUG', '$STD_SLUG', '$DRAFT_SLUG', '$LEGACY_SLUG', '$PAGE_HIDDEN_SLUG', '$PACK_SLUG', '$CSS_SLUG', '$GROUP_SLUG', '$TPLPAGE_SLUG')" >/dev/null
+  db "DELETE FROM content_pages WHERE slug IN ('$LP_SLUG', '$STD_SLUG', '$DRAFT_SLUG', '$LEGACY_SLUG', '$PAGE_HIDDEN_SLUG', '$PACK_SLUG', '$CSS_SLUG', '$GROUP_SLUG', '$TPLPAGE_SLUG', '$HOME_SLUG', '$GRID_SLUG', '$CODE_SLUG')" >/dev/null
   db "DELETE FROM posts WHERE slug IN ('$POST_SLUG', '$POST_DRAFT_SLUG', '$POST_SCHED_SLUG', '$POST_LEGACY_SLUG', '$POST_HIDDEN_SLUG', '$CSS_POST_SLUG')" >/dev/null
   db "DELETE FROM cart_items WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id IN (SELECT id FROM products WHERE name LIKE 'PB埋込%'))" >/dev/null
   db "DELETE FROM product_variants WHERE product_id IN (SELECT id FROM products WHERE name LIKE 'PB埋込%')" >/dev/null
@@ -868,5 +888,164 @@ fetch "$JG" "$BASE/" /tmp/pb_home.html
 check_excludes "reset removes the accent override" /tmp/pb_home.html "accent:#123ABC"
 check_excludes "reset removes the radius override" /tmp/pb_home.html "btn-radius:999px"
 check_excludes "defaults emit no override block" /tmp/pb_home.html ":root{--accent"
+
+
+# --- homepage assignment + homepage block pack ----------------
+HOME_SLUG="pb-home-$SUF"
+GRID_SLUG="pb-grid-$SUF"
+HOME_HERO="PBホームヒーロー$SUF"
+HOME_TITLE="PBホーム$SUF"
+NL_HEAD="PBメルマガ見出し$SUF"
+JM=/tmp/pb_member.txt; JN=/tmp/pb_newsjar.txt
+TESTPW=$(printf "test%s" "1234")
+shop_field() { db "SELECT $1 FROM shop_settings"; }
+save_shop_homepage() {
+  curl -s -b "$JA" $BASE/admin/settings/shop -o /tmp/pb_shop.html
+  local C=$(csrf /tmp/pb_shop.html)
+  local T=$(ticket /tmp/pb_shop.html)
+  local MMODE=()
+  [ "$(shop_field maintenance_mode)" = "t" ] && MMODE=(--data-urlencode "maintenance_mode=on")
+  curl -s -b "$JA" -c "$JA" -o /tmp/pb_shop_out.html -w "%{http_code} %{redirect_url}" -X POST $BASE/admin/settings/shop \
+    --data-urlencode "shop_name=$(shop_field shop_name)" --data-urlencode "tagline=$(shop_field tagline)" \
+    --data-urlencode "shop_description=$(shop_field shop_description)" --data-urlencode "contact_email=$(shop_field contact_email)" \
+    --data-urlencode "contact_url=$(shop_field contact_url)" --data-urlencode "support_note=$(shop_field support_note)" \
+    --data-urlencode "footer_note=$(shop_field footer_note)" --data-urlencode "copyright_holder=$(shop_field copyright_holder)" \
+    --data-urlencode "top_title=$(shop_field top_title)" --data-urlencode "default_meta_description=$(shop_field default_meta_description)" \
+    --data-urlencode "maintenance_message=$(shop_field maintenance_message)" "${MMODE[@]}" \
+    --data-urlencode "homepage_page_id=$1" --data-urlencode "form_ticket=$T" --data-urlencode "$CT=$C"
+}
+member_login() {
+  rm -f "$JM"
+  curl -s -c "$JM" $BASE/login -o /tmp/pb_memlogin.html
+  local C=$(csrf /tmp/pb_memlogin.html)
+  curl -s -b "$JM" -c "$JM" -o /dev/null -X POST $BASE/login \
+    --data-urlencode "email=test@example.com" --data-urlencode "$PW=$TESTPW" --data-urlencode "$CT=$C"
+}
+
+fetch "$JG" "$BASE/" /tmp/pb_home_before.html
+HOME_BLOCKS=$(cat <<JSON
+[{"type":"hero","headline":"$HOME_HERO","subtext":"","image_path":"","cta_label":"","cta_url":""},
+{"type":"product_grid","source":"newest","count":4},
+{"type":"group","children":[{"type":"latest_posts","count":2}]},
+{"type":"newsletter","heading":"$NL_HEAD","note":"新着とセールをお届けします"},
+{"type":"recent_reviews","count":3}]
+JSON
+)
+OUT=$(create_page "$HOME_SLUG" "$HOME_TITLE" "" published standard "$HOME_BLOCKS")
+case "$OUT" in "303 "*) ok "homepage-pack page created";; *) ng "homepage-pack page create ($OUT)";; esac
+HOME_ID=$(db "SELECT id FROM content_pages WHERE slug = '$HOME_SLUG'")
+fetch "$JG" "$BASE/pages/$HOME_SLUG" /tmp/pb_page.html
+check_eq "pack page is 200" "$CODE" "200"
+check_includes "pack hero renders" /tmp/pb_page.html "$HOME_HERO"
+check_includes "product grid renders catalogue cards" /tmp/pb_page.html "product-grid blog-embed-grid"
+check_includes "latest posts render inside the group" /tmp/pb_page.html "pb-post-card"
+check_includes "newsletter block renders its form" /tmp/pb_page.html 'action="/newsletter/subscribe"'
+check_includes "newsletter heading renders" /tmp/pb_page.html "$NL_HEAD"
+check_includes "recent reviews render" /tmp/pb_page.html "pb-review-card"
+
+GRID_BLOCKS=$(cat <<JSON
+[{"type":"product_grid","source":"manual","product_ids":[$PID_SIMPLE]},
+{"type":"product_grid","source":"ranking","count":4}]
+JSON
+)
+OUT=$(create_page "$GRID_SLUG" "PBグリッド$SUF" "" published standard "$GRID_BLOCKS")
+case "$OUT" in "303 "*) ok "manual/ranking grid page created";; *) ng "grid page create ($OUT)";; esac
+fetch "$JG" "$BASE/pages/$GRID_SLUG" /tmp/pb_page.html
+check_includes "manual grid renders the picked product" /tmp/pb_page.html "$P_SIMPLE"
+GRIDS=$(grep -c "product-grid blog-embed-grid" /tmp/pb_page.html)
+if [ "${GRIDS:-0}" -ge 2 ]; then ok "ranking grid renders too ($GRIDS grids)"; else ng "ranking grid renders too ($GRIDS)"; fi
+OUT=$(create_page "pb-gridbad-$SUF" "PBグリッド不正$SUF" "" published standard '[{"type":"product_grid","source":"manual","product_ids":[]}]')
+check_includes "an empty manual grid is a form error" /tmp/pb_create_out.html "（商品グリッド）の商品は1〜12件で選んでください"
+N=$(db "SELECT COUNT(*) FROM content_pages WHERE slug = 'pb-gridbad-$SUF'")
+check_eq "the refused grid stored nothing" "$N" "0"
+
+# The settings page offers the assignment.
+curl -s -b "$JA" $BASE/admin/settings/shop -o /tmp/pb_shop.html
+check_includes "settings page carries the homepage select" /tmp/pb_shop.html 'name="homepage_page_id"'
+check_includes "the select lists the published pack page" /tmp/pb_shop.html "$HOME_TITLE"
+
+# Newsletter: guest routed to signup, member mismatch refused,
+# member's own address subscribes through the consent service.
+rm -f "$JN"
+curl -s -c "$JN" "$BASE/pages/$HOME_SLUG" -o /tmp/pb_nl.html
+NC=$(csrf /tmp/pb_nl.html)
+OUT=$(curl -s -b "$JN" -c "$JN" -o /dev/null -w "%{http_code} %{redirect_url}" -X POST $BASE/newsletter/subscribe \
+  --data-urlencode "email=test@example.com" --data-urlencode "$CT=$NC")
+case "$OUT" in "303 "*/signup) ok "guest newsletter post routes to signup";; *) ng "guest newsletter post routes to signup ($OUT)";; esac
+member_login
+curl -s -b "$JM" "$BASE/pages/$HOME_SLUG" -o /tmp/pb_nl.html
+NC=$(csrf /tmp/pb_nl.html)
+OUT=$(curl -s -b "$JM" -c "$JM" -o /dev/null -w "%{http_code} %{redirect_url}" -X POST $BASE/newsletter/subscribe \
+  -H "Referer: $BASE/pages/$HOME_SLUG" --data-urlencode "email=other@example.com" --data-urlencode "$CT=$NC")
+case "$OUT" in "303 "*/pages/$HOME_SLUG) ok "member mismatch returns to the page";; *) ng "member mismatch returns to the page ($OUT)";; esac
+ST=$(db "SELECT status FROM email_subscriptions WHERE user_id = 8")
+check_eq "a foreign address subscribes nobody" "$ST" "unsubscribed"
+curl -s -b "$JM" "$BASE/" -o /tmp/pb_nl.html
+check_includes "the mismatch explains itself" /tmp/pb_nl.html "ログイン中のアカウントのメールアドレスでご登録ください"
+curl -s -b "$JM" "$BASE/pages/$HOME_SLUG" -o /tmp/pb_nl.html
+NC=$(csrf /tmp/pb_nl.html)
+OUT=$(curl -s -b "$JM" -c "$JM" -o /dev/null -w "%{http_code} %{redirect_url}" -X POST $BASE/newsletter/subscribe \
+  -H "Referer: $BASE/pages/$HOME_SLUG" --data-urlencode "email=test@example.com" --data-urlencode "$CT=$NC")
+case "$OUT" in "303 "*) ok "member newsletter post accepted";; *) ng "member newsletter post accepted ($OUT)";; esac
+ST=$(db "SELECT status FROM email_subscriptions WHERE user_id = 8")
+check_eq "the member is subscribed" "$ST" "subscribed"
+SRC=$(db "SELECT source FROM email_consent_logs WHERE user_id = 8 ORDER BY id DESC LIMIT 1")
+check_eq "the consent log names the block" "$SRC" "newsletter_block"
+
+# Assignment: the composed page becomes the homepage.
+OUT=$(save_shop_homepage "$HOME_ID")
+case "$OUT" in "303 "*) ok "homepage assignment saved";; *) ng "homepage assignment save ($OUT)";; esac
+fetch "$JG" "$BASE/" /tmp/pb_home_after.html
+check_includes "the assigned page renders at /" /tmp/pb_home_after.html "$HOME_HERO"
+check_includes "the composed home carries the page title" /tmp/pb_home_after.html "$HOME_TITLE"
+check_includes "the composed home carries the newsletter form" /tmp/pb_home_after.html 'action="/newsletter/subscribe"'
+if cmp -s /tmp/pb_home_before.html /tmp/pb_home_after.html; then ng "the composed home differs from the default"; else ok "the composed home differs from the default"; fi
+fetch "$JG" "$BASE/pages/$HOME_SLUG" /tmp/pb_page.html
+check_eq "the assigned page still answers at its own URL" "$CODE" "200"
+check_includes "its own URL still renders its blocks" /tmp/pb_page.html "$HOME_HERO"
+
+# A crafted assignment (a draft page) is refused at save.
+DRAFT_ID=$(db "SELECT id FROM content_pages WHERE slug = '$DRAFT_SLUG'")
+OUT=$(save_shop_homepage "$DRAFT_ID")
+check_includes "a draft assignment is refused with the reason" /tmp/pb_shop_out.html "トップページに使うページが見つかりません"
+STORED_HP=$(db "SELECT COALESCE(homepage_page_id, 0) FROM shop_settings")
+check_eq "the refused assignment stored nothing" "$STORED_HP" "$HOME_ID"
+
+# Unassign: the default homepage returns byte-identical.
+OUT=$(save_shop_homepage "")
+case "$OUT" in "303 "*) ok "homepage unassignment saved";; *) ng "homepage unassignment save ($OUT)";; esac
+fetch "$JG" "$BASE/" /tmp/pb_home_restored.html
+if cmp -s /tmp/pb_home_before.html /tmp/pb_home_restored.html; then ok "the default home is byte-identical after unassign"; else ng "the default home is byte-identical after unassign"; fi
+
+# Assigned then unpublished: silent fallback, same bytes.
+OUT=$(save_shop_homepage "$HOME_ID")
+OUT=$(update_page "$HOME_ID" "$HOME_TITLE" "" draft "$HOME_BLOCKS")
+fetch "$JG" "$BASE/" /tmp/pb_home_fallback.html
+if cmp -s /tmp/pb_home_before.html /tmp/pb_home_fallback.html; then ok "an unpublished assignment falls back to the default home"; else ng "an unpublished assignment falls back to the default home"; fi
+OUT=$(save_shop_homepage "")
+
+# --- code-editing mode: hooks + storage identity --------------
+CODE_SLUG="pb-code-$SUF"
+CODE_HTML=$'<div>\n\t<p>PBコード'"$SUF"$'</p>\n</div>'
+CODE_BLOCKS=$(python3 -c 'import json,sys; print(json.dumps([{"type":"html","html":sys.argv[1]}], ensure_ascii=False))' "$CODE_HTML")
+CODE_EXPECTED=$(python3 -c 'import json,sys; print(json.dumps([{"type":"html","html":sys.argv[1]}], ensure_ascii=False, separators=(",", ":")))' "$CODE_HTML")
+OUT=$(create_page "$CODE_SLUG" "PBコード編集$SUF" "" published standard "$CODE_BLOCKS")
+case "$OUT" in "303 "*) ok "code-mode page created";; *) ng "code-mode page create ($OUT)";; esac
+CODE_ID=$(db "SELECT id FROM content_pages WHERE slug = '$CODE_SLUG'")
+STORED=$(db "SELECT blocks FROM content_pages WHERE slug = '$CODE_SLUG'")
+check_eq "an HTML block with newlines and a tab stores canonically" "$STORED" "$CODE_EXPECTED"
+OUT=$(update_page "$CODE_ID" "PBコード編集$SUF" "" published "$CODE_BLOCKS")
+case "$OUT" in "303 "*) ok "code-mode page re-saved";; *) ng "code-mode page re-save ($OUT)";; esac
+STORED=$(db "SELECT blocks FROM content_pages WHERE slug = '$CODE_SLUG'")
+check_eq "the re-save stores the identical bytes" "$STORED" "$CODE_EXPECTED"
+fetch "$JG" "$BASE/pages/$CODE_SLUG" /tmp/pb_code_page.html
+check_includes "the multi-line HTML renders on the page" /tmp/pb_code_page.html "PBコード$SUF"
+curl -s -b "$JA" $BASE/admin/content/pages/$CODE_ID -o /tmp/pb_code_edit.html
+check_includes "the editor renders the wide-mode toggle" /tmp/pb_code_edit.html 'data-pb-code-toggle'
+check_includes "the toggle offers the wide editing mode" /tmp/pb_code_edit.html 'コードを広く編集'
+check_includes "the HTML field is a code field" /tmp/pb_code_edit.html 'data-code-field'
+check_includes "the code field renders its gutter" /tmp/pb_code_edit.html 'data-code-gutter'
+check_includes "the code field renders its count" /tmp/pb_code_edit.html 'data-code-count'
+if grep 'name="custom_css"' /tmp/pb_code_edit.html | grep -q 'data-code-field'; then ok "the custom CSS field carries the code-field marker"; else ng "the custom CSS field carries the code-field marker"; fi
 
 result

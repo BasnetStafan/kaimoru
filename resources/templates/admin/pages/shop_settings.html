@@ -97,6 +97,18 @@ https://example.co.jp">{{ values.mail_signature }}</textarea>
     <p class="admin-note">著作権者名が空欄の場合は、店舗名で表示します。</p>
 
     <h2 class="admin-h2">SEO（検索結果への表示）</h2>
+    <label>トップページに使うページ <span class="badge-optional">任意</span>
+        <select name="homepage_page_id">
+            <option value="">デフォルト（従来のトップページ）</option>
+            {% for option in homepage_options %}
+            <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+        </select>
+        {% if let Some(message) = homepage_page_id_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+        <span class="form-note">公開済みの通常ページを選ぶと、そのページのブロックがトップページに表示されます。ページ自体は /pages/ のURLでも今までどおり表示されます。</span>
+    </label>
     <label>トップページのタイトル <span class="badge-optional">任意</span>
         <input type="text" name="top_title" value="{{ values.top_title }}" maxlength="80">
         {% if let Some(message) = top_title_error %}

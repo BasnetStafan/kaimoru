@@ -116,6 +116,12 @@ pub struct ShopSettingsView {
     pub delivery_earliest_error: Option<String>,
     /// Latest offset field error.
     pub delivery_latest_error: Option<String>,
+    /// The homepage select's options (published standard
+    /// pages); the controller fills this after `new`, the
+    /// same pattern as the form ticket.
+    pub homepage_options: Vec<HomepageOption>,
+    /// Homepage assignment field error.
+    pub homepage_page_id_error: Option<String>,
     /// The points section's form values (its own form, its
     /// own save, like the shipping section).
     pub points_values: PointsSettingsInput,
@@ -154,6 +160,8 @@ impl ShopSettingsView {
             delivery_earliest_error: None,
             delivery_latest_error: None,
             payment_methods_label,
+            homepage_options: Vec::new(),
+            homepage_page_id_error: None,
             shop_name_error: None,
             tagline_error: None,
             shop_description_error: None,
@@ -169,6 +177,17 @@ impl ShopSettingsView {
             maintenance_message_error: None,
         }
     }
+}
+
+/// One option of the homepage select: a published
+/// standard page the operator may put at `/`.
+pub struct HomepageOption {
+    /// The page's ID, as the submitted value.
+    pub value: String,
+    /// The option label: the page's title and slug.
+    pub label: String,
+    /// Whether the current form values name this page.
+    pub selected: bool,
 }
 
 /// The theme settings page (CMS_SPEC §10): the four

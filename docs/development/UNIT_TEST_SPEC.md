@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 426 -->
+<!-- MAX_UT_ID: 437 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -167,15 +167,20 @@
 | Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
 |---|---|---|---|---|---|
 | UT-411 | models::page_block::tests::a_children_key_on_a_leaf_is_refused_at_parse | models::page_block | グループ形状の検証 | children キーを持つ rich_text ブロック JSON が、標準の形式エラーでパース時に拒否されること： children を持てるのは group バリアントだけである | Pass |
+| UT-427 | models::page_block::tests::block_types_cover_the_nineteen_types | models::page_block | ブロック種別レジストリの完全性 | 種別レジストリがちょうど19種別を保持し、ホームページ向けパックの4種別（product_grid、latest_posts、newsletter、recent_reviews）のいずれも空の編集用ブロックを返すこと | Pass |
 | UT-412 | models::page_block::tests::a_group_inside_a_group_is_refused_at_parse_and_validate | models::page_block | グループのネスト検証 | 子に別の group を含む group は、パース（生 JSON）と検証（構築済みの値）の両方で拒否されること： コンテナは決してネストしない | Pass |
 | UT-399 | models::page_block::tests::design_and_device_visibility_round_trip | models::page_block | デザインと表示設定の保存規律 | 全デフォルトのブロックは design キーも visibility キーも持たずにシリアライズされ、背景 muted・上パディング large・モバイルのみ表示のブロックは両オブジェクトをシリアライズして往復し、未知の design / visibility 値はパース時に拒否されること | Pass |
 | UT-379 | models::page_block::tests::empty_and_blank_parse_to_no_blocks | models::page_block | 空入力の扱い | 空または空白のみの blocks 値は空リストにパースされること（ビルダーを使わない opt-out） | Pass |
 | UT-413 | models::page_block::tests::excerpt_text_recurses_into_groups_in_order | models::page_block | グループを通した抜粋導出 | グループの前・中（子2件）・後のテキストブロックが文書順に子を所定の位置へ入れて結合され、非表示の子は何も寄与しないこと | Pass |
+| UT-428 | models::page_block::tests::feed_block_counts_normalise_to_their_sets | models::page_block | フィードブロック件数の正規化 | latest_posts の件数が {2,3,4} の範囲外なら3に正規化されること；recent_reviews の件数6は保持されること（その集合は {3,4,6}） | Pass |
 | UT-414 | models::page_block::tests::group_child_cap_is_enforced | models::page_block | グループの子上限 | リッチテキストの子11件のグループは検証に失敗し、10件は通ること | Pass |
 | UT-415 | models::page_block::tests::group_with_children_parses_and_round_trips | models::page_block | グループの保存往復 | リッチテキストとスペーサーの子を持つグループが children 配列付きでシリアライズされ、等しい値に再パースされ、再帰的に3ブロックと数えられること | Pass |
 | UT-400 | models::page_block::tests::hidden_shape_migrates_to_visibility_none | models::page_block | 保存済み hidden フラグの後方互換 | フラグのない旧形式は表示としてパースされキーなしで再シリアライズされ、hidden:true は visibility none としてパースされ hidden キーなしの "visibility":"none" としてシリアライズされ往復すること | Pass |
 | UT-380 | models::page_block::tests::html_block_is_capped_but_not_inspected | models::page_block | HTML ブロックの規律 | 20,000 文字の上限を超える HTML は拒否され、上限以内で script マークアップを含む HTML は検査されずに検証を通ること（オーナーが指示した例外） | Pass |
 | UT-401 | models::page_block::tests::new_block_types_validate | models::page_block | 新ブロック種別の検証 | slideshow・featured-product・columns・category-list の正しい集合が通り、スライド1枚・カラム5つ・重複したカテゴリ選択はそれぞれのメッセージで拒否されること | Pass |
+| UT-429 | models::page_block::tests::newsletter_copy_is_capped_and_feeds_plain_text | models::page_block | ニュースレター文言の上限とプレーンテキスト化 | ニュースレターの見出しが120文字の上限を超えると検証エラーになること；有効なブロックの見出しと注記の両方が、派生プレーンテキスト（抜粋と RSS）に寄与すること | Pass |
+| UT-430 | models::page_block::tests::product_grid_manual_mode_requires_picks_without_duplicates | models::page_block | 手動商品グリッドの検証 | ピックのない手動グリッドは拒否され、重複したピックも拒否され、異なる2件のピックはソースと順序を保持して検証を通ること | Pass |
+| UT-431 | models::page_block::tests::product_grid_normalises_source_and_count_and_keeps_picks | models::page_block | 商品グリッドのソース・件数の正規化 | 未知のグリッドソースは newest に、{4,8,12} の範囲外の件数は8に正規化されること；保存済みの手動ピックは自動モードでもそのまま残ること（ソースを切り替えても失われない） | Pass |
 | UT-381 | models::page_block::tests::parse_rejects_garbage_and_unknown_types | models::page_block | 不正ペイロードの拒否 | JSON でない入力と未知のブロック種別はどちらも、フォーム向けメッセージでパースに失敗すること | Pass |
 | UT-392 | models::page_block::tests::plain_text_skips_hidden_blocks | models::page_block | 抜粋テキストの導出 | 非表示ブロックの語は導出されるプレーンテキストに決して届かず、表示ブロックの語は届くこと | Pass |
 | UT-382 | models::page_block::tests::plain_text_skips_markup_and_silent_blocks | models::page_block | 抜粋テキストの導出 | プレーンテキストは hero・リッチテキスト・FAQ・CTA の語を集め、HTML・商品・カテゴリ・スペーサーブロックを完全にスキップすること | Pass |
@@ -349,6 +354,12 @@
 |---|---|---|---|---|---|
 | UT-097 | services::admin::shipping_csv_service::tests::carrier_cells_accept_codes_and_labels | carrier_code_for_cell | 変換 | コード、日本語ラベル、前後空白付きを受け付け、dhl は None になること | Pass |
 | UT-098 | services::admin::shipping_csv_service::tests::slot_codes_follow_each_carriers_bands | 時間帯コード変換 | 変換 | 業者ごとの時間帯コードになること（yamato の am は 0812、sagawa の am は 01、ゆうパックはラベル表記） | Pass |
+
+### app / services::admin::shop_settings_service
+
+| 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
+|---|---|---|---|---|---|
+| UT-432 | services::admin::shop_settings_service::tests::homepage_assignment_parses_empty_valid_and_garbage | services::admin::shop_settings_service | ホームページ割当てのパース | 設定バリデータが、空の割当てを None に、正のページ ID を Some(id) に、ゴミ値や負値を homepage_page_id のフィールドエラーに対応付けること | Pass |
 
 ### app / services::agent_approval_service
 
@@ -571,15 +582,18 @@
 | UT-403 | services::page_block_service::tests::design_wrapper_carries_the_preset_classes | services::page_block_service | デザインラッパーの描画 | デザイン済みブロックは背景・パディング・幅のクラスを持つラッパーの中に描画され、全デフォルトのブロックはラッパーなしで描画されること | Pass |
 | UT-404 | services::page_block_service::tests::device_visibility_wraps_but_none_is_skipped | services::page_block_service | デバイス別表示の描画 | PC のみブロックは pb-vis-desktop ラッパーの中、モバイルのみは pb-vis-mobile の中に描画され、visibility none のブロックは完全に省略されること | Pass |
 | UT-386 | services::page_block_service::tests::faq_renders_pairs_as_details | services::page_block_service | FAQ の描画 | FAQ ブロックはペアを details/summary として描画し、回答の Markdown がレンダリングされること | Pass |
+| UT-433 | services::page_block_service::tests::feed_blocks_emit_their_markers | services::page_block_service | フィードブロックのマーカー出力 | マーカー付き描画が、グリッド・記事ブロック・レビューブロックの並びに対して <!--pb-grid:0-->、<!--pb-posts:1-->、<!--pb-reviews:2--> を出力し、展開パスが一覧から各ブロックを解決できること | Pass |
 | UT-387 | services::page_block_service::tests::hero_renders_headline_and_cta | services::page_block_service | Hero の描画 | hero ブロックが見出しと CTA リンクを描画すること | Pass |
 | UT-388 | services::page_block_service::tests::html_block_passes_through_verbatim | services::page_block_service | HTML ブロックの描画 | HTML ブロックのマークアップが一字一句そのまま描画結果に渡ること | Pass |
 | UT-425 | services::page_block_service::tests::markers_inside_a_group_carry_the_child_path | services::page_block_service | グループ内のカタログマーカー | 唯一の子が featured product のグループはパス名マーカー <!--pb-featured:0.0--> を描画し、マーカー走査がパスを返し、そのパスがブロックへ解決し戻ること | Pass |
 | UT-405 | services::page_block_service::tests::new_types_render_and_emit_markers | services::page_block_service | 新種別の描画とマーカー | slideshow はスライドとキャプションを、columns はタイトルを描画し、featured-product と category-list ブロックは一括展開用のインデックスマーカーを出力すること | Pass |
+| UT-434 | services::page_block_service::tests::newsletter_block_renders_the_form_with_default_heading | services::page_block_service | ニュースレターブロックの描画 | 文言が空のニュースレターブロックが、デフォルトの見出しと、メール欄を持つ /newsletter/subscribe への申込フォームを描画すること | Pass |
 | UT-394 | services::page_block_service::tests::preview_error_note_escapes_the_message | services::page_block_service | プレビューエラーノートの安全性 | 不正ペイロードのノートが検証メッセージをエスケープし、運用者自身の URL 内のマークアップがプレビューにマークアップとして届かないこと | Pass |
 | UT-395 | services::page_block_service::tests::preview_marked_wraps_blocks_and_marks_hidden | services::page_block_service | プレビューの描画契約 | プレビューでは全ブロックがリスト内インデックスを持つ要素に包まれて描画され、非表示ブロックだけが非表示スタイルと「非表示」バッジを持つこと | Pass |
 | UT-406 | services::page_block_service::tests::preview_marks_device_limited_blocks | services::page_block_service | プレビューのデバイスマーキング | プレビューは PC のみブロックをデバイス属性と「PCのみ」バッジで包み、公開描画は属性もバッジも持たないこと | Pass |
 | UT-389 | services::page_block_service::tests::product_block_emits_the_embed_placeholder | services::page_block_service | 商品ブロックの展開契約 | 商品ブロックが一括展開用のブログ埋め込みプレースホルダを出力すること | Pass |
 | UT-396 | services::page_block_service::tests::render_marked_skips_hidden_blocks | services::page_block_service | 公開描画の非表示規律 | マーク付き公開描画は非表示ブロックの内容を完全に省略し、表示ブロックの内容を保持すること | Pass |
+| UT-435 | services::page_block_service::tests::review_excerpt_truncates_on_a_character_boundary | services::page_block_service | レビュー抜粋の切り詰め | 短いコメントはトリムされてそのまま保持され、200文字のコメントは文字単位で数えて120文字＋省略記号に切り詰められ、マルチバイト文字が分割されないこと | Pass |
 | UT-390 | services::page_block_service::tests::rich_text_uses_the_body_pipeline | services::page_block_service | リッチテキストの描画 | リッチテキストブロックが共通の Markdown 本文パイプラインを通して描画されること（強調が <strong> になる） | Pass |
 | UT-426 | services::page_block_service::tests::the_preview_addresses_children_by_path | services::page_block_service | 子のプレビューアドレッシング | リーフの後に表示の子と非表示の子を持つグループが続くと、プレビューラッパーの data-block-index は 1、1.0、1.1 となり、非表示の子も存在してマークされること | Pass |
 
@@ -802,7 +816,9 @@
 |---|---|---|---|---|---|
 | UT-397 | views::admin::block_editor::tests::fieldset_renders_a_compact_row_with_hint | views::admin::block_editor | エディタのレール行契約 | ブロックの fieldset がコンパクトなレール行（開くボタン、ブロック自身の語を持つヒント span、ドリルインのアクション行）を描画し、ブロック追加用テンプレートも同じ行形状を持つこと | Pass |
 | UT-398 | views::admin::block_editor::tests::hint_uses_each_types_own_words | views::admin::block_editor | レールヒントの導出 | 各種別のレールヒントがその種別自身の語から導かれること： FAQ のペア数、スペーサーのスタイルラベル、名前のない商品のフォールバック ID、HTML ブロックのタグ除去テキスト、テキストブロックのマーカー除去済み先頭行 | Pass |
+| UT-436 | views::admin::block_editor::tests::html_fieldset_renders_the_code_editing_hooks | views::admin::block_editor | 描画される編集画面マークアップ：html フィールドセットがコード編集の契約一式（ワイドモード切替、20,000文字上限のコード欄テキストエリア、ガター、文字数表示）を備えること | ページ/記事エディタとテンプレートエディタの両方の HTML に、コードを広く編集ラベルを持つ data-pb-code-toggle、textarea[data-code-field][data-code-max="20000"]、data-code-gutter、data-code-count が含まれること | Pass |
 | UT-410 | views::admin::block_editor::tests::new_types_render_their_editor_fields | views::admin::block_editor | 新種別のエディタフィールド | 各種別の fieldset が自身の入力を描画すること： 画像とキャプションのスライド行、featured product のピッカー、カラム行、追加ボタン付きカテゴリ行 | Pass |
+| UT-437 | views::admin::block_editor::tests::only_the_html_block_carries_code_hooks | views::admin::block_editor | スコープガード：html 以外のブロックはコード編集フックを持たないこと | hero フィールドセットに data-pb-code-toggle も data-code-field も含まれないこと（このモードがプレーンなテキストエリア扱いのフィールドに漏れない） | Pass |
 
 ### app / views::storefront::blog_embed
 
@@ -874,4 +890,7 @@
 | 2026-11-29 | 398 | 398 | 0 | 全件実施 |
 | 2026-11-29 | 408 | 408 | 0 | 全件実施 |
 | 2026-11-29 | 424 | 424 | 0 | 全件実施 |
+| 2026-11-29 | 433 | 433 | 0 | 全件実施 |
+| 2026-11-30 | 435 | 435 | 0 | 全件実施 |
+| 2026-11-30 | 435 | 435 | 0 | 全件実施 |
 <!-- EXECUTION:END -->

@@ -133,7 +133,8 @@
     <section class="admin-form-section">
         <h2 class="admin-form-section-title">カスタムCSS</h2>
         <label>このページだけに適用するCSS <span class="badge-optional">任意</span>
-            <textarea name="custom_css" rows="6" spellcheck="false">{{ values.custom_css }}</textarea>
+            <textarea name="custom_css" rows="6" spellcheck="false" data-code-field data-code-max="20000">{{ values.custom_css }}</textarea>
+            <span class="code-count" data-code-count></span>
             <span class="admin-field-help">このページにだけ適用されるCSSです。入力した内容はそのまま出力されます（20,000文字まで）。</span>
             {% if let Some(message) = custom_css_error %}
             <span class="field-error">{{ message }}</span>
