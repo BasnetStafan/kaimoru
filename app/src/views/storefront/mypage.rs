@@ -6,6 +6,48 @@ use askama::Template;
 use crate::models::User;
 use crate::views::storefront::header::Header;
 
+/// The next-tier half of the rank block: which tier is
+/// next, how much counted spend remains, and the progress
+/// bar's fill toward it.
+pub struct RankNext {
+    /// The next tier's Japanese label.
+    pub label: String,
+    /// The remaining counted spend, formatted.
+    pub remaining_display: String,
+    /// Progress from the current tier's floor toward the
+    /// next threshold, 0..=100.
+    pub progress_percent: i64,
+}
+
+/// The membership-rank block on the hub (MERCHANT_FEATURES
+/// section 4): the member's current tier and counted
+/// lifetime spend, with the climb to the next tier when
+/// one exists. Shown whether or not the points programme
+/// is on — a rank is a status, not a points feature.
+pub struct RankBlock {
+    /// The current tier's Japanese label.
+    pub label: String,
+    /// The counted lifetime spend, formatted.
+    pub spend_display: String,
+    /// The next tier's climb; `None` at the top tier.
+    pub next: Option<RankNext>,
+}
+
+impl RankBlock {
+    /// Shapes a rank status into the display block.
+    pub fn from_status(status: &crate::services::member_rank_service::MemberRankStatus) -> Self {
+        Self {
+            label: status.rank.label().to_string(),
+            spend_display: crate::pricing::display_price(status.spend_yen),
+            next: status.next.as_ref().map(|next| RankNext {
+                label: next.rank.label().to_string(),
+                remaining_display: crate::pricing::display_price(next.remaining_yen),
+                progress_percent: status.progress_percent,
+            }),
+        }
+    }
+}
+
 /// Renders mypage/top.html: the member hub — grouped menu
 /// sections, then the recent-orders block.
 #[derive(Template)]
@@ -24,6 +66,8 @@ pub struct MypageView {
     /// on (EC V2 core 1): the hub's points item and its
     /// badge. `None` hides the item (programme off).
     pub points_balance: Option<i64>,
+    /// Membership-rank block; hidden when the read failed.
+    pub rank: Option<RankBlock>,
 }
 
 /// Renders pages/mypage/orders.html: the full order history,

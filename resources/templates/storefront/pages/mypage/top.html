@@ -9,6 +9,18 @@
         <p class="hub-greeting">{{ user.family_name }} {{ user.given_name }} 様</p>
         <p class="hub-email">{{ user.email }}</p>
 
+        {% if let Some(rank) = rank %}
+        <section class="hub-section rank-block">
+            <h2>会員ランク</h2>
+            <p class="rank-name">{{ rank.label }}</p>
+            <p class="rank-spend">累計購入金額（返金差引後）： {{ rank.spend_display }}</p>
+            {% if let Some(next) = rank.next %}
+            <p class="rank-next">次のランク「{{ next.label }}」まであと {{ next.remaining_display }}</p>
+            <div class="rank-bar"><span style="width: {{ next.progress_percent }}%"></span></div>
+            {% endif %}
+        </section>
+        {% endif %}
+
 
         <section class="hub-section">
             <h2>アカウント設定</h2>

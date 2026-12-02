@@ -286,9 +286,16 @@ async fn build_step_view(
             let fees = crate::services::shop_settings_service::load(pool)
                 .await
                 .fee_settings();
-            let online =
-                cart_service::totals(lines, 0, 0, Some(PaymentMethod::CreditCard), tax, fees);
-            let cod = cart_service::totals(lines, 0, 0, Some(PaymentMethod::Cod), tax, fees);
+            let online = cart_service::totals(
+                lines,
+                0,
+                0,
+                Some(PaymentMethod::CreditCard),
+                false,
+                tax,
+                fees,
+            );
+            let cod = cart_service::totals(lines, 0, 0, Some(PaymentMethod::Cod), false, tax, fees);
             view.fill_payment_totals(&online, &cod, chosen);
             view.method_chosen = chosen.is_some();
             view
@@ -304,7 +311,7 @@ async fn build_step_view(
                 let fees = crate::services::shop_settings_service::load(pool)
                     .await
                     .fee_settings();
-                let totals = cart_service::totals(lines, 0, 0, Some(method), tax, fees);
+                let totals = cart_service::totals(lines, 0, 0, Some(method), false, tax, fees);
                 view.fill_totals(&totals);
                 view.method_label = Some(method.label().to_string());
                 view.delivery_name = Some(format!(
@@ -646,6 +653,7 @@ fn flow_from_saved(address: &MemberAddress, email: &str) -> CheckoutFlow {
         noshi: String::new(),
         noshi_name: String::new(),
         gift_message: String::new(),
+        gift_wrapping: false,
         points_to_use: 0,
     }
 }
@@ -797,7 +805,7 @@ async fn settle_pay(State(pool): State<PgPool>, session: Session) -> Response {
     let fees = crate::services::shop_settings_service::load(&pool)
         .await
         .fee_settings();
-    let totals = cart_service::totals(&lines, 0, 0, Some(method), tax, fees);
+    let totals = cart_service::totals(&lines, 0, 0, Some(method), false, tax, fees);
     if let Some(max) = method.max_total_yen()
         && totals.total_yen > max
     {
@@ -999,6 +1007,7 @@ impl SettleAddressForm {
             noshi: String::new(),
             noshi_name: String::new(),
             gift_message: String::new(),
+            gift_wrapping: false,
             points_to_use: 0,
         }
     }

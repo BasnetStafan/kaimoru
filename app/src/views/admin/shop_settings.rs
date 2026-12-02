@@ -10,7 +10,7 @@ use askama::Template;
 
 use crate::controllers::admin::AdminLayout;
 use crate::services::admin::shop_settings_service::{
-    PointsSettingsInput, ShippingSettingsInput, ShopSettingsInput,
+    PointsSettingsInput, RankSettingsInput, ShippingSettingsInput, ShopSettingsInput,
 };
 
 /// One checkbox row of the shipping section: a catalogue
@@ -112,6 +112,8 @@ pub struct ShopSettingsView {
     pub free_shipping_threshold_error: Option<String>,
     /// COD fee field error.
     pub cod_fee_error: Option<String>,
+    /// Gift wrapping fee field error.
+    pub gift_fee_error: Option<String>,
     /// Earliest offset field error.
     pub delivery_earliest_error: Option<String>,
     /// Latest offset field error.
@@ -129,6 +131,23 @@ pub struct ShopSettingsView {
     pub points_earn_error: Option<String>,
     /// Expiry days field error.
     pub points_expiry_error: Option<String>,
+    /// The membership-rank section's form values (its own
+    /// form, its own save, like the points section); the
+    /// controller fills this after `new`, the homepage
+    /// options' pattern.
+    pub rank_values: RankSettingsInput,
+    /// Bronze threshold field error.
+    pub rank_bronze_threshold_error: Option<String>,
+    /// Silver threshold field error.
+    pub rank_silver_threshold_error: Option<String>,
+    /// Gold threshold field error.
+    pub rank_gold_threshold_error: Option<String>,
+    /// Bronze tier percent field error.
+    pub rank_bronze_percent_error: Option<String>,
+    /// Silver tier percent field error.
+    pub rank_silver_percent_error: Option<String>,
+    /// Gold tier percent field error.
+    pub rank_gold_percent_error: Option<String>,
 }
 
 impl ShopSettingsView {
@@ -152,11 +171,19 @@ impl ShopSettingsView {
             points_values,
             points_earn_error: None,
             points_expiry_error: None,
+            rank_values: RankSettingsInput::default(),
+            rank_bronze_threshold_error: None,
+            rank_silver_threshold_error: None,
+            rank_gold_threshold_error: None,
+            rank_bronze_percent_error: None,
+            rank_silver_percent_error: None,
+            rank_gold_percent_error: None,
             slot_options,
             carrier_options,
             shipping_flat_error: None,
             free_shipping_threshold_error: None,
             cod_fee_error: None,
+            gift_fee_error: None,
             delivery_earliest_error: None,
             delivery_latest_error: None,
             payment_methods_label,
@@ -215,6 +242,8 @@ pub struct ThemeSettingsView {
     pub radius_error: Option<String>,
     /// Content width field error.
     pub width_error: Option<String>,
+    /// Theme preset field error.
+    pub preset_error: Option<String>,
 }
 
 impl ThemeSettingsView {
@@ -233,6 +262,7 @@ impl ThemeSettingsView {
             font_error: None,
             radius_error: None,
             width_error: None,
+            preset_error: None,
         }
     }
 }

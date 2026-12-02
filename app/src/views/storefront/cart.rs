@@ -43,6 +43,9 @@ pub struct CartMainView {
     /// The earliest delivery date's label under the shop's
     /// offsets, precomputed by the controller.
     pub earliest_delivery_label: String,
+    /// The visitor's recently-viewed products for the
+    /// チェック履歴 rail at the foot of the cart main.
+    pub recently_viewed: Vec<crate::views::storefront::product_card::ProductCard>,
 }
 
 impl CartMainView {

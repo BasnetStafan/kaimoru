@@ -20,6 +20,7 @@ pub mod jst;
 pub mod mail;
 pub mod mail_scenario;
 pub mod member_address;
+pub mod member_rank;
 pub mod menu;
 pub mod notice;
 pub mod notification_template;

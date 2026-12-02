@@ -89,6 +89,10 @@ pub struct ShopSettings {
     /// Theme content width key (CMS_SPEC §10): `narrow`,
     /// `standard` (the built-in) or `wide`.
     pub theme_content_width: String,
+    /// Theme preset key (`default`/`bold`/`minimal`/`soft`):
+    /// the named storefront design the CSS layer applies
+    /// under the knobs (MERCHANT_FEATURES_SPEC section 9).
+    pub theme_preset: String,
     /// The content page the storefront homepage renders
     /// (CMS_SPEC §10); `None` keeps the built-in default
     /// homepage. Only a published standard-layout page
@@ -96,6 +100,27 @@ pub struct ShopSettings {
     /// the default homepage on any other state, so a
     /// stored ID can never break the top page.
     pub homepage_page_id: Option<i64>,
+    /// Lifetime counted spend at which the bronze rank
+    /// begins, in yen (MERCHANT_FEATURES_SPEC section 4).
+    pub rank_bronze_threshold_yen: i64,
+    /// Lifetime counted spend at which the silver rank begins.
+    pub rank_silver_threshold_yen: i64,
+    /// Lifetime counted spend at which the gold rank begins.
+    pub rank_gold_threshold_yen: i64,
+    /// Bronze tier's point earn percent; `None` = the shop rate.
+    pub rank_bronze_earn_percent: Option<i32>,
+    /// Silver tier's point earn percent; `None` = the shop rate.
+    pub rank_silver_earn_percent: Option<i32>,
+    /// Gold tier's point earn percent; `None` = the shop rate.
+    pub rank_gold_earn_percent: Option<i32>,
+    /// Whether the checkout gift section is offered
+    /// (MERCHANT_FEATURES_SPEC section 7). Defaults to
+    /// true: gift V1 shipped always-available, and the
+    /// switch exists so an operator can turn it off.
+    pub gift_enabled: bool,
+    /// The gift wrapping fee in yen, charged when the
+    /// buyer chooses wrapping; 0 offers no paid wrapping.
+    pub gift_fee_yen: i64,
 }
 
 /// The fee triple the pricing path consumes, lifted out of
@@ -110,6 +135,10 @@ pub struct FeeSettings {
     pub free_shipping_threshold_yen: i64,
     /// Cash-on-delivery fee in integer yen.
     pub cod_fee_yen: i64,
+    /// Gift wrapping fee in integer yen, already gated by
+    /// the gift switch: 0 while gift options are off, so
+    /// the totals path needs no second check.
+    pub gift_fee_yen: i64,
 }
 
 impl FeeSettings {
@@ -121,6 +150,7 @@ impl FeeSettings {
             shipping_flat_yen: crate::pricing::SHIPPING_FLAT_YEN,
             free_shipping_threshold_yen: crate::pricing::FREE_SHIPPING_THRESHOLD_YEN,
             cod_fee_yen: crate::pricing::COD_FEE_YEN,
+            gift_fee_yen: 0,
         }
     }
 }
@@ -152,7 +182,56 @@ impl PointsSettings {
     }
 }
 
+/// The membership rank knobs the rank rules consume,
+/// lifted out of the settings row (the `PointsSettings`
+/// pattern). A tier's earn percent is optional: `None`
+/// means the shop rate applies to that tier, so the
+/// shipped defaults leave earn resolution unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RankSettings {
+    /// Lifetime counted spend at which bronze begins, in yen.
+    pub bronze_threshold_yen: i64,
+    /// Lifetime counted spend at which silver begins, in yen.
+    pub silver_threshold_yen: i64,
+    /// Lifetime counted spend at which gold begins, in yen.
+    pub gold_threshold_yen: i64,
+    /// Bronze tier's earn percent; `None` = the shop rate.
+    pub bronze_earn_percent: Option<i32>,
+    /// Silver tier's earn percent; `None` = the shop rate.
+    pub silver_earn_percent: Option<i32>,
+    /// Gold tier's earn percent; `None` = the shop rate.
+    pub gold_earn_percent: Option<i32>,
+}
+
+impl RankSettings {
+    /// The spec defaults: the fallback when no settings row
+    /// can be read (default thresholds, no tier rates, so a
+    /// broken settings read never changes anyone's earn).
+    pub fn fallback() -> Self {
+        Self {
+            bronze_threshold_yen: crate::models::member_rank::BRONZE_THRESHOLD_DEFAULT_YEN,
+            silver_threshold_yen: crate::models::member_rank::SILVER_THRESHOLD_DEFAULT_YEN,
+            gold_threshold_yen: crate::models::member_rank::GOLD_THRESHOLD_DEFAULT_YEN,
+            bronze_earn_percent: None,
+            silver_earn_percent: None,
+            gold_earn_percent: None,
+        }
+    }
+}
+
 impl ShopSettings {
+    /// Returns the rank settings the rank rules consume.
+    pub fn rank_settings(&self) -> RankSettings {
+        RankSettings {
+            bronze_threshold_yen: self.rank_bronze_threshold_yen,
+            silver_threshold_yen: self.rank_silver_threshold_yen,
+            gold_threshold_yen: self.rank_gold_threshold_yen,
+            bronze_earn_percent: self.rank_bronze_earn_percent,
+            silver_earn_percent: self.rank_silver_earn_percent,
+            gold_earn_percent: self.rank_gold_earn_percent,
+        }
+    }
+
     /// Returns the points settings the order paths consume.
     pub fn points_settings(&self) -> PointsSettings {
         PointsSettings {
@@ -202,7 +281,18 @@ impl ShopSettings {
             theme_font: "noto".to_string(),
             theme_button_radius: "rounded".to_string(),
             theme_content_width: "standard".to_string(),
+            theme_preset: "default".to_string(),
             homepage_page_id: None,
+            rank_bronze_threshold_yen:
+                crate::models::member_rank::BRONZE_THRESHOLD_DEFAULT_YEN,
+            rank_silver_threshold_yen:
+                crate::models::member_rank::SILVER_THRESHOLD_DEFAULT_YEN,
+            rank_gold_threshold_yen: crate::models::member_rank::GOLD_THRESHOLD_DEFAULT_YEN,
+            rank_bronze_earn_percent: None,
+            rank_silver_earn_percent: None,
+            rank_gold_earn_percent: None,
+            gift_enabled: true,
+            gift_fee_yen: 0,
         }
     }
 
@@ -213,6 +303,20 @@ impl ShopSettings {
             font: self.theme_font.clone(),
             button_radius: self.theme_button_radius.clone(),
             content_width: self.theme_content_width.clone(),
+            preset: self.theme_preset.clone(),
+        }
+    }
+
+    /// The stored theme preset key, validated against the
+    /// closed set: an unknown stored value reads as the
+    /// default preset, so the layout attribute can only
+    /// ever carry a known key.
+    pub fn theme_preset_key(&self) -> &'static str {
+        match self.theme_preset.as_str() {
+            "bold" => "bold",
+            "minimal" => "minimal",
+            "soft" => "soft",
+            _ => "default",
         }
     }
 
@@ -226,12 +330,20 @@ impl ShopSettings {
         self.theme_settings().override_css()
     }
 
-    /// Returns the fee triple the pricing path consumes.
+    /// Returns the fee set the pricing path consumes. The
+    /// gift wrapping fee is gated here: while the gift
+    /// switch is off the fee reads 0, so no totals path
+    /// can charge for a section checkout does not offer.
     pub fn fee_settings(&self) -> FeeSettings {
         FeeSettings {
             shipping_flat_yen: self.shipping_flat_yen,
             free_shipping_threshold_yen: self.free_shipping_threshold_yen,
             cod_fee_yen: self.cod_fee_yen,
+            gift_fee_yen: if self.gift_enabled {
+                self.gift_fee_yen
+            } else {
+                0
+            },
         }
     }
 
@@ -304,11 +416,12 @@ impl ShopSettings {
     }
 }
 
-/// The theme quadruple the storefront consumes, lifted
+/// The theme values the storefront consumes, lifted
 /// out of the settings row (the `FeeSettings` pattern):
-/// four appearance knobs — accent colour, font stack,
-/// button radius, content width — each with a built-in
-/// default the override CSS stays silent about.
+/// a preset key plus four appearance knobs — accent
+/// colour, font stack, button radius, content width —
+/// each with a built-in default the override CSS stays
+/// silent about.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThemeSettings {
     /// Accent colour as stored: a `#RRGGBB` hex, or
@@ -320,7 +433,17 @@ pub struct ThemeSettings {
     pub button_radius: String,
     /// Content width key: `narrow`, `standard` or `wide`.
     pub content_width: String,
+    /// Theme preset key: `default`, `bold`, `minimal` or
+    /// `soft`. The preset is the base look; the four knobs
+    /// above fine-tune on top of it.
+    pub preset: String,
 }
+
+/// The closed set of theme preset keys the admin form may
+/// store. The save path refuses anything else; the CSS
+/// builder and the layout attribute degrade an unknown
+/// stored value to `default`.
+pub const THEME_PRESET_KEYS: [&str; 4] = ["default", "bold", "minimal", "soft"];
 
 /// Whether a stored accent value is a strict `#RRGGBB`
 /// hex colour. The admin service validates with this
@@ -340,6 +463,7 @@ impl ThemeSettings {
             font: "noto".to_string(),
             button_radius: "rounded".to_string(),
             content_width: "standard".to_string(),
+            preset: "default".to_string(),
         }
     }
 
@@ -365,15 +489,25 @@ impl ThemeSettings {
     }
 
     /// Builds the override CSS for the storefront
-    /// layout's `<style>` element: `:root` variable
-    /// overrides only, assembled from the validated
-    /// accent (re-checked here) and the closed enum
-    /// tables — no stored string reaches the output
+    /// layout's `<style>` element: the selected preset's
+    /// stylesheet first (token overrides plus rules
+    /// scoped to the layout's `data-theme-preset`
+    /// attribute), then the knob `:root` variables, so a
+    /// knob always wins over the preset it fine-tunes.
+    /// Assembled from the validated accent (re-checked
+    /// here), the closed enum tables and the preset
+    /// constants — no stored string reaches the output
     /// except the accent hex itself, after validation.
-    /// Empty when every knob is at its default.
+    /// Empty while the preset is the default and every
+    /// knob is at its default.
     pub fn override_css(&self) -> String {
-        if self.is_default() {
-            return String::new();
+        let mut out = String::new();
+        // The preset is the base look: its token overrides
+        // and attribute-scoped rules come first, so the
+        // knob variables below override the preset's where
+        // both set the same variable.
+        if let Some(css) = theme_preset_css(&self.preset) {
+            out.push_str(css);
         }
         let mut vars = String::new();
         if is_valid_accent(&self.accent) {
@@ -395,17 +529,91 @@ impl ThemeSettings {
             "wide" => vars.push_str("--wrap:1360px;"),
             _ => {}
         }
-        if vars.is_empty() {
-            String::new()
-        } else {
-            format!(":root{{{vars}}}")
+        if !vars.is_empty() {
+            out.push_str(&format!(":root{{{vars}}}"));
         }
+        out
     }
 }
+
+/// The stylesheet a theme preset contributes: token
+/// overrides plus rules scoped to the layout's
+/// `data-theme-preset` attribute. `None` for the default
+/// preset — the built-in look emits nothing, which is
+/// what keeps the default preset byte-identical — and
+/// for an unknown key, which degrades to the built-in
+/// look rather than reaching the output.
+pub fn theme_preset_css(preset: &str) -> Option<&'static str> {
+    match preset {
+        "bold" => Some(BOLD_PRESET_CSS),
+        "minimal" => Some(MINIMAL_PRESET_CSS),
+        "soft" => Some(SOFT_PRESET_CSS),
+        _ => None,
+    }
+}
+
+/// ボールド: a saturated accent, larger display type,
+/// denser cards with strong borders.
+const BOLD_PRESET_CSS: &str = ":root{--accent:#B91C1C;--accent-dark:color-mix(in srgb,#B91C1C 55%,#000);--accent-tint:color-mix(in srgb,#B91C1C 12%,#fff);--focus-ring:0 0 0 3px color-mix(in srgb,#B91C1C 18%,transparent);--ink:#17130E;--line:#D9CDB8;}[data-theme-preset=\"bold\"] h1{font-size:2.1rem;}[data-theme-preset=\"bold\"] h2{font-size:1.45rem;}[data-theme-preset=\"bold\"] .product-grid{gap:12px;}[data-theme-preset=\"bold\"] .product-card{border:2px solid var(--ink);padding:10px;}[data-theme-preset=\"bold\"] .product-card .price{font-size:19px;}[data-theme-preset=\"bold\"] .primary-button,[data-theme-preset=\"bold\"] .add-cart-button{font-weight:800;}";
+
+/// ミニマル: monochrome tokens, square corners, no
+/// shadows, generous whitespace.
+const MINIMAL_PRESET_CSS: &str = ":root{--accent:#1A1A1A;--accent-dark:#000000;--accent-tint:#F2F2F2;--focus-ring:0 0 0 3px rgba(0,0,0,0.18);--line:#E3E3E3;--tint:#FAFAFA;--tint-strong:#F0F0F0;--btn-radius:0px;--r-sm:0px;--r-md:0px;--r-lg:0px;--r-xl:0px;--shadow-sm:none;--shadow-md:none;}[data-theme-preset=\"minimal\"] .product-grid{gap:28px;}[data-theme-preset=\"minimal\"] .product-card{box-shadow:none;}";
+
+/// ソフト: a warm paper tint, a pastel rose accent,
+/// large radii, pill buttons and soft shadows.
+const SOFT_PRESET_CSS: &str = ":root{--accent:#C4557B;--accent-dark:color-mix(in srgb,#C4557B 60%,#000);--accent-tint:#FBEEF2;--focus-ring:0 0 0 3px color-mix(in srgb,#C4557B 18%,transparent);--paper:#FDF9F3;--tint:#FBF3E4;--line:#EBDCC8;--btn-radius:999px;--r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:24px;--shadow-sm:0 2px 8px rgba(122,72,20,0.08);--shadow-md:0 14px 30px rgba(122,72,20,0.12);}[data-theme-preset=\"soft\"] .product-card{box-shadow:var(--shadow-sm);}[data-theme-preset=\"soft\"] .product-grid{gap:20px;}";
 
 #[cfg(test)]
 mod theme_tests {
     use super::*;
+
+    #[test]
+    fn default_preset_emits_nothing() {
+        // The default preset with default knobs is the
+        // pre-preset state: no style block at all.
+        assert_eq!(ThemeSettings::fallback().override_css(), "");
+        let mut theme = ThemeSettings::fallback();
+        theme.preset = "default".to_string();
+        assert_eq!(theme.override_css(), "");
+    }
+
+    #[test]
+    fn each_preset_emits_its_scoped_stylesheet() {
+        for (key, marker) in [
+            ("bold", "--accent:#B91C1C;"),
+            ("minimal", "--accent:#1A1A1A;"),
+            ("soft", "--accent:#C4557B;"),
+        ] {
+            let mut theme = ThemeSettings::fallback();
+            theme.preset = key.to_string();
+            let css = theme.override_css();
+            assert!(css.contains(marker), "{key} misses its accent");
+            assert!(
+                css.contains(&format!("[data-theme-preset=\"{key}\"]")),
+                "{key} misses its attribute scope"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_preset_degrades_to_no_output() {
+        let mut theme = ThemeSettings::fallback();
+        theme.preset = "evil\"; } body { display:none".to_string();
+        assert_eq!(theme.override_css(), "");
+        assert_eq!(theme_preset_css("evil"), None);
+    }
+
+    #[test]
+    fn knobs_are_emitted_after_the_preset_so_they_win() {
+        let mut theme = ThemeSettings::fallback();
+        theme.preset = "bold".to_string();
+        theme.accent = "#123456".to_string();
+        let css = theme.override_css();
+        let preset_at = css.find("--accent:#B91C1C;").unwrap();
+        let knob_at = css.find("--accent:#123456;").unwrap();
+        assert!(preset_at < knob_at);
+    }
 
     #[test]
     fn defaults_emit_no_override() {

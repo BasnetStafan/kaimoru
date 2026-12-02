@@ -20,6 +20,7 @@ pub mod mail_repository;
 pub mod mcp_cart_repository;
 pub mod mcp_order_draft_repository;
 pub mod member_address_repository;
+pub mod member_rank_repository;
 pub mod menu_repository;
 pub mod notice_repository;
 pub mod notification_template_repository;

@@ -29,6 +29,9 @@ pub struct RfmRow {
     pub m_band: i32,
     /// The named segment's label.
     pub segment_label: String,
+    /// Membership-rank label derived from the member's M
+    /// (the rank rules' counted spend is the RFM M).
+    pub rank_label: String,
 }
 
 /// One named-segment summary row.

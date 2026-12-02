@@ -133,6 +133,11 @@ pub const SESSION_FLASH: &str = "flash_message";
 /// identifying the guest's cart rows, with no personal meaning.
 pub const SESSION_CART_OWNER: &str = "cart_owner";
 
+/// Session key holding the recently-viewed product ids
+/// (newest first) for the チェック履歴 rails: ids only, no
+/// personal meaning.
+pub const SESSION_RECENTLY_VIEWED: &str = "recently_viewed";
+
 /// Session key holding the variant IDs the visitor's latest
 /// agent run refused for budget: the only variants the
 /// add-anyway endpoint may add without a budget check, so a

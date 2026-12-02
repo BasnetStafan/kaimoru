@@ -38,6 +38,15 @@ pub async fn list_customers(
             row.m_score = Some(m);
         }
     }
+    // The rank column's counted spend rides along the
+    // same way (MERCHANT_FEATURES_SPEC section 4): one
+    // batched aggregate over this page's members.
+    let ids: Vec<i64> = rows.iter().map(|row| row.id).collect();
+    let spends =
+        crate::repositories::member_rank_repository::lifetime_counted_spend_map(pool, &ids).await?;
+    for row in &mut rows {
+        row.rank_spend_yen = spends.get(&row.id).copied().unwrap_or(0);
+    }
     Ok((rows, total))
 }
 

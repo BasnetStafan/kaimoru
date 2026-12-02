@@ -354,19 +354,63 @@ pub async fn variants_for_axes(
     Ok(ordered)
 }
 
-/// Returns same-category products for the detail page row.
+/// Assembles the detail page's recommendation rail from
+/// its three sources in priority order — also-bought,
+/// same category, newest — de-duplicated, the viewed
+/// product removed, capped at `RELATED_LIMIT`
+/// (MERCHANT_FEATURES_SPEC section 5). Pure: the queries
+/// live in [`related`].
+fn assemble_related(
+    also_bought: Vec<Product>,
+    category: Vec<Product>,
+    newest: Vec<Product>,
+    self_id: i64,
+) -> Vec<Product> {
+    // The newest source has no exclusion parameter, so the
+    // viewed product is dropped here (its caller fetches
+    // one extra row, keeping the rail full).
+    let newest: Vec<Product> = newest.into_iter().filter(|p| p.id != self_id).collect();
+    merge_section(
+        merge_section(also_bought, category, RELATED_LIMIT),
+        newest,
+        RELATED_LIMIT,
+    )
+}
+
+/// Returns the detail page's recommendation rail:
+/// products bought together with this one first, then
+/// same-category products, then the newest products.
 ///
-/// The row is a page section: on a database failure it is omitted
-/// with a log line, never fatal to the product page it decorates.
+/// The rail is a page section: each source's failure is
+/// omitted with a log line, never fatal to the product
+/// page it decorates.
 pub async fn related(pool: &PgPool, product: &Product) -> Vec<Product> {
-    match product_repository::find_related(pool, &product.category, product.id, RELATED_LIMIT).await
-    {
+    let also_bought =
+        match product_repository::find_also_bought(pool, product.id, RELATED_LIMIT).await {
+            Ok(products) => products,
+            Err(e) => {
+                tracing::error!(product_id = product.id, "also-bought products failed: {e}");
+                Vec::new()
+            }
+        };
+    let category =
+        match product_repository::find_related(pool, &product.category, product.id, RELATED_LIMIT)
+            .await
+        {
+            Ok(products) => products,
+            Err(e) => {
+                tracing::error!(product_id = product.id, "related products failed: {e}");
+                Vec::new()
+            }
+        };
+    let newest = match product_repository::find_new_arrivals(pool, RELATED_LIMIT + 1).await {
         Ok(products) => products,
         Err(e) => {
-            tracing::error!(product_id = product.id, "related products failed: {e}");
+            tracing::error!(product_id = product.id, "newest products failed: {e}");
             Vec::new()
         }
-    }
+    };
+    assemble_related(also_bought, category, newest, product.id)
 }
 
 #[cfg(test)]
@@ -446,5 +490,39 @@ mod tests {
         let merged = merge_section(vec![], vec![product(7), product(8)], 5);
         let ids: Vec<i64> = merged.iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![7, 8]);
+    }
+
+    #[test]
+    fn related_chain_prefers_also_bought_then_category_then_newest() {
+        let merged = assemble_related(
+            vec![product(9)],
+            vec![product(9), product(7)],
+            vec![product(7), product(5), product(3)],
+            1,
+        );
+        let ids: Vec<i64> = merged.iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec![9, 7, 5, 3]);
+    }
+
+    #[test]
+    fn related_chain_drops_the_viewed_product_and_caps() {
+        // The viewed product (1) arrives inside the newest
+        // source and must not recommend itself; the rail
+        // caps at RELATED_LIMIT.
+        let merged = assemble_related(
+            vec![],
+            vec![],
+            vec![
+                product(1),
+                product(2),
+                product(3),
+                product(4),
+                product(5),
+                product(6),
+            ],
+            1,
+        );
+        let ids: Vec<i64> = merged.iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec![2, 3, 4, 5]);
     }
 }

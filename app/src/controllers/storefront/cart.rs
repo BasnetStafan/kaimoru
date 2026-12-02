@@ -92,13 +92,24 @@ async fn main_fragment(
     let fees = settings.fee_settings();
     // No payment method exists on the cart page: the totals
     // carry no cash-on-delivery fee until one is chosen.
-    let totals = cart_service::totals(&lines, 0, 0, None, tax, fees);
+    let totals = cart_service::totals(&lines, 0, 0, None, false, tax, fees);
     // The agent settlement state mirrors the
     // chat thread's from the same server-side resolution,
     // so a quantity change here re-renders it in its new
     // (voided) state in the same swap. On this surface it
     // is display-only: the settlement itself lives in chat.
     let settlement = super::agent::load_settlement_view(pool, session, false).await;
+    // The チェック履歴 rail: this visitor's session history
+    // resolved to cards.
+    let viewer_id = crate::session::current_user(pool, session)
+        .await
+        .map(|user| user.id);
+    let recently_viewed = super::product_cards(
+        pool,
+        viewer_id,
+        crate::services::recently_viewed_service::rail_products(pool, session, None).await,
+    )
+    .await;
     let (earliest_off, latest_off) = settings.delivery_offsets();
     Ok(CartMainView {
         is_guest: matches!(owner, CartOwner::Session(_)),
@@ -107,6 +118,7 @@ async fn main_fragment(
         settlement,
         notice: None,
         free_shipping_threshold_yen: fees.free_shipping_threshold_yen,
+        recently_viewed,
         earliest_delivery_label: crate::models::delivery::earliest_delivery_label_with_holidays(
             crate::models::jst::jst_today(),
             earliest_off,
@@ -300,6 +312,7 @@ async fn main_response(pool: &PgPool, session: &Session) -> Response {
                     0,
                     0,
                     None,
+                    false,
                     crate::services::tax_service::TaxParams::fallback(),
                     crate::models::FeeSettings::fallback(),
                 ),
@@ -308,6 +321,7 @@ async fn main_response(pool: &PgPool, session: &Session) -> Response {
                 earliest_delivery_label: crate::models::delivery::earliest_delivery_label(
                     crate::models::jst::jst_today(),
                 ),
+                recently_viewed: Vec::new(),
             }
         }
     };

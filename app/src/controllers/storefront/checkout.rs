@@ -75,6 +75,9 @@ pub struct CheckoutForm {
     noshi: String,
     #[serde(default)]
     noshi_name: String,
+    /// The gift wrapping checkbox (present when checked).
+    #[serde(default)]
+    gift_wrapping: Option<String>,
     #[serde(default)]
     gift_message: String,
     #[serde(default)]
@@ -116,6 +119,7 @@ impl CheckoutForm {
             noshi: self.noshi.trim().to_string(),
             noshi_name: self.noshi_name.trim().to_string(),
             gift_message: self.gift_message.trim().to_string(),
+            gift_wrapping: self.gift_wrapping.is_some(),
             coupon_codes: keep_coupons,
             payment_method: keep_method,
             payment_method_chosen: keep_method_chosen,
@@ -271,6 +275,7 @@ async fn build_checkout_view(
         outcome.discount_yen(),
         outcome.shipping_discount_yen,
         totals_method,
+        values.gift_wrapping,
         tax,
         settings.fee_settings(),
     );
@@ -325,6 +330,8 @@ async fn build_checkout_view(
         delivery_dates,
         delivery_slots,
         saved_addresses,
+        gift_enabled: settings.gift_enabled,
+        gift_fee_yen: settings.gift_fee_yen,
     })
 }
 
@@ -581,6 +588,7 @@ async fn flow_totals(
         outcome.discount_yen(),
         outcome.shipping_discount_yen,
         method,
+        flow.gift_wrapping,
         tax,
         fees,
     );

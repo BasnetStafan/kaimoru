@@ -158,12 +158,25 @@ pub fn validate_settings(
         points_enabled: current.points_enabled,
         points_earn_percent: current.points_earn_percent,
         points_expiry_days: current.points_expiry_days,
+        // The gift knobs ride through from the shipping
+        // section's save (they live on that form).
+        gift_enabled: current.gift_enabled,
+        gift_fee_yen: current.gift_fee_yen,
+        // The rank section rides through too (its own form
+        // and save, like points).
+        rank_bronze_threshold_yen: current.rank_bronze_threshold_yen,
+        rank_silver_threshold_yen: current.rank_silver_threshold_yen,
+        rank_gold_threshold_yen: current.rank_gold_threshold_yen,
+        rank_bronze_earn_percent: current.rank_bronze_earn_percent,
+        rank_silver_earn_percent: current.rank_silver_earn_percent,
+        rank_gold_earn_percent: current.rank_gold_earn_percent,
         // And the theme section likewise: it has its own
         // form and save, under the theme page.
         theme_accent: current.theme_accent.clone(),
         theme_font: current.theme_font.clone(),
         theme_button_radius: current.theme_button_radius.clone(),
         theme_content_width: current.theme_content_width.clone(),
+        theme_preset: current.theme_preset.clone(),
         shop_name: input.shop_name.trim().to_string(),
         tagline: input.tagline.trim().to_string(),
         shop_description: input.shop_description.trim().to_string(),
@@ -436,8 +449,35 @@ fn changed_fields(current: &ShopSettings, next: &ShopSettings) -> Vec<&'static s
     if current.theme_content_width != next.theme_content_width {
         changed.push("theme_content_width");
     }
+    if current.theme_preset != next.theme_preset {
+        changed.push("theme_preset");
+    }
     if current.homepage_page_id != next.homepage_page_id {
         changed.push("homepage_page_id");
+    }
+    if current.rank_bronze_threshold_yen != next.rank_bronze_threshold_yen {
+        changed.push("rank_bronze_threshold_yen");
+    }
+    if current.rank_silver_threshold_yen != next.rank_silver_threshold_yen {
+        changed.push("rank_silver_threshold_yen");
+    }
+    if current.rank_gold_threshold_yen != next.rank_gold_threshold_yen {
+        changed.push("rank_gold_threshold_yen");
+    }
+    if current.rank_bronze_earn_percent != next.rank_bronze_earn_percent {
+        changed.push("rank_bronze_earn_percent");
+    }
+    if current.rank_silver_earn_percent != next.rank_silver_earn_percent {
+        changed.push("rank_silver_earn_percent");
+    }
+    if current.rank_gold_earn_percent != next.rank_gold_earn_percent {
+        changed.push("rank_gold_earn_percent");
+    }
+    if current.gift_enabled != next.gift_enabled {
+        changed.push("gift_enabled");
+    }
+    if current.gift_fee_yen != next.gift_fee_yen {
+        changed.push("gift_fee_yen");
     }
     changed
 }
@@ -457,6 +497,10 @@ pub struct ShippingSettingsInput {
     pub delivery_earliest_offset_days: String,
     /// Latest delivery offset in days, as typed.
     pub delivery_latest_offset_days: String,
+    /// Whether the checkout gift section is offered.
+    pub gift_enabled: bool,
+    /// Gift wrapping fee as typed, in yen.
+    pub gift_fee_yen: String,
     /// Delivery slot codes the operator unchecked (disabled).
     pub disabled_delivery_slots: Vec<String>,
     /// Carrier codes the operator unchecked (disabled).
@@ -471,6 +515,8 @@ impl ShippingSettingsInput {
             shipping_flat_yen: settings.shipping_flat_yen.to_string(),
             free_shipping_threshold_yen: settings.free_shipping_threshold_yen.to_string(),
             cod_fee_yen: settings.cod_fee_yen.to_string(),
+            gift_enabled: settings.gift_enabled,
+            gift_fee_yen: settings.gift_fee_yen.to_string(),
             delivery_earliest_offset_days: settings.delivery_earliest_offset_days.to_string(),
             delivery_latest_offset_days: settings.delivery_latest_offset_days.to_string(),
             disabled_delivery_slots: settings
@@ -560,6 +606,12 @@ pub fn validate_shipping(
         "代引き手数料",
         &input.cod_fee_yen,
     );
+    let gift_fee_yen = parse_fee(
+        &mut errors,
+        "gift_fee_yen",
+        "ギフト包装料",
+        &input.gift_fee_yen,
+    );
     let earliest = parse_offset(
         &mut errors,
         "delivery_earliest_offset_days",
@@ -586,6 +638,8 @@ pub fn validate_shipping(
     settings.shipping_flat_yen = shipping_flat_yen;
     settings.free_shipping_threshold_yen = free_shipping_threshold_yen;
     settings.cod_fee_yen = cod_fee_yen;
+    settings.gift_enabled = input.gift_enabled;
+    settings.gift_fee_yen = gift_fee_yen;
     settings.delivery_earliest_offset_days =
         earliest.unwrap_or(current.delivery_earliest_offset_days);
     settings.delivery_latest_offset_days = latest.unwrap_or(current.delivery_latest_offset_days);
@@ -706,6 +760,166 @@ pub fn validate_points(
     }
 }
 
+/// The raw membership-rank form as submitted
+/// (MERCHANT_FEATURES_SPEC section 4): thresholds as typed,
+/// tier percents as typed with blank meaning "the shop
+/// rate" (no tier rate of its own).
+#[derive(Clone, Default)]
+pub struct RankSettingsInput {
+    /// Bronze threshold as typed, in yen.
+    pub rank_bronze_threshold_yen: String,
+    /// Silver threshold as typed, in yen.
+    pub rank_silver_threshold_yen: String,
+    /// Gold threshold as typed, in yen.
+    pub rank_gold_threshold_yen: String,
+    /// Bronze tier percent as typed; blank = the shop rate.
+    pub rank_bronze_earn_percent: String,
+    /// Silver tier percent as typed; blank = the shop rate.
+    pub rank_silver_earn_percent: String,
+    /// Gold tier percent as typed; blank = the shop rate.
+    pub rank_gold_earn_percent: String,
+}
+
+impl RankSettingsInput {
+    /// The form's initial values: the stored settings,
+    /// rendered back into form shape (a tier with no rate
+    /// of its own renders blank).
+    pub fn from_settings(settings: &ShopSettings) -> Self {
+        let percent = |value: Option<i32>| value.map(|v| v.to_string()).unwrap_or_default();
+        Self {
+            rank_bronze_threshold_yen: settings.rank_bronze_threshold_yen.to_string(),
+            rank_silver_threshold_yen: settings.rank_silver_threshold_yen.to_string(),
+            rank_gold_threshold_yen: settings.rank_gold_threshold_yen.to_string(),
+            rank_bronze_earn_percent: percent(settings.rank_bronze_earn_percent),
+            rank_silver_earn_percent: percent(settings.rank_silver_earn_percent),
+            rank_gold_earn_percent: percent(settings.rank_gold_earn_percent),
+        }
+    }
+}
+
+/// Parses one rank threshold (integer yen) with the points
+/// validator's message shape, over the wider yen range.
+fn parse_threshold(
+    errors: &mut Vec<FieldError>,
+    field: &'static str,
+    label: &str,
+    raw: &str,
+) -> Option<i64> {
+    const THRESHOLD_MAX: i64 = 99_999_999_999;
+    match raw.trim().parse::<i64>() {
+        Ok(v) if (1..=THRESHOLD_MAX).contains(&v) => Some(v),
+        _ => {
+            errors.push(FieldError::new(
+                field,
+                &format!("{label}は1〜{THRESHOLD_MAX}の整数で入力してください。"),
+            ));
+            None
+        }
+    }
+}
+
+/// Parses one tier earn percent: blank is valid and means
+/// the tier carries no rate of its own (the shop rate
+/// applies); a typed value must be a whole percent in the
+/// points range. The outer `Option` is validity, the inner
+/// one is the tier's rate.
+fn parse_tier_percent(
+    errors: &mut Vec<FieldError>,
+    field: &'static str,
+    label: &str,
+    raw: &str,
+) -> Option<Option<i32>> {
+    if raw.trim().is_empty() {
+        return Some(None);
+    }
+    match raw.trim().parse::<i64>() {
+        Ok(v) if (0..=EARN_PERCENT_MAX).contains(&v) => Some(Some(v as i32)),
+        _ => {
+            errors.push(FieldError::new(
+                field,
+                &format!("{label}は空欄（店舗の付与率）または0〜{EARN_PERCENT_MAX}の整数で入力してください。"),
+            ));
+            None
+        }
+    }
+}
+
+/// Validates the membership-rank form against the stored
+/// row. Returns the full settings row with only this
+/// section replaced (the points section's shape).
+/// Thresholds must strictly increase bronze < silver <
+/// gold, so every spend maps to exactly one tier.
+pub fn validate_ranks(
+    input: &RankSettingsInput,
+    current: &ShopSettings,
+) -> Result<ShopSettings, Vec<FieldError>> {
+    let mut errors = Vec::new();
+    let bronze = parse_threshold(
+        &mut errors,
+        "rank_bronze_threshold_yen",
+        "ブロンズのしきい値（円）",
+        &input.rank_bronze_threshold_yen,
+    );
+    let silver = parse_threshold(
+        &mut errors,
+        "rank_silver_threshold_yen",
+        "シルバーのしきい値（円）",
+        &input.rank_silver_threshold_yen,
+    );
+    let gold = parse_threshold(
+        &mut errors,
+        "rank_gold_threshold_yen",
+        "ゴールドのしきい値（円）",
+        &input.rank_gold_threshold_yen,
+    );
+    if let (Some(b), Some(s)) = (bronze, silver)
+        && s <= b
+    {
+        errors.push(FieldError::new(
+            "rank_silver_threshold_yen",
+            "シルバーのしきい値はブロンズより大きくしてください。",
+        ));
+    }
+    if let (Some(s), Some(g)) = (silver, gold)
+        && g <= s
+    {
+        errors.push(FieldError::new(
+            "rank_gold_threshold_yen",
+            "ゴールドのしきい値はシルバーより大きくしてください。",
+        ));
+    }
+    let bronze_percent = parse_tier_percent(
+        &mut errors,
+        "rank_bronze_earn_percent",
+        "ブロンズの付与率（%）",
+        &input.rank_bronze_earn_percent,
+    );
+    let silver_percent = parse_tier_percent(
+        &mut errors,
+        "rank_silver_earn_percent",
+        "シルバーの付与率（%）",
+        &input.rank_silver_earn_percent,
+    );
+    let gold_percent = parse_tier_percent(
+        &mut errors,
+        "rank_gold_earn_percent",
+        "ゴールドの付与率（%）",
+        &input.rank_gold_earn_percent,
+    );
+    let mut settings = current.clone();
+    settings.rank_bronze_threshold_yen = bronze.unwrap_or(current.rank_bronze_threshold_yen);
+    settings.rank_silver_threshold_yen = silver.unwrap_or(current.rank_silver_threshold_yen);
+    settings.rank_gold_threshold_yen = gold.unwrap_or(current.rank_gold_threshold_yen);
+    settings.rank_bronze_earn_percent = bronze_percent.unwrap_or(current.rank_bronze_earn_percent);
+    settings.rank_silver_earn_percent = silver_percent.unwrap_or(current.rank_silver_earn_percent);
+    settings.rank_gold_earn_percent = gold_percent.unwrap_or(current.rank_gold_earn_percent);
+    if errors.is_empty() {
+        Ok(settings)
+    } else {
+        Err(errors)
+    }
+}
+
 /// The raw theme settings form as submitted
 /// (CMS_SPEC §10): the accent as typed (empty = the
 /// built-in colour) and the three closed-enum keys.
@@ -719,6 +933,8 @@ pub struct ThemeSettingsInput {
     pub theme_button_radius: String,
     /// Content width key as chosen.
     pub theme_content_width: String,
+    /// Theme preset key as chosen.
+    pub theme_preset: String,
 }
 
 impl ThemeSettingsInput {
@@ -730,6 +946,7 @@ impl ThemeSettingsInput {
             theme_font: settings.theme_font.clone(),
             theme_button_radius: settings.theme_button_radius.clone(),
             theme_content_width: settings.theme_content_width.clone(),
+            theme_preset: settings.theme_preset.clone(),
         }
     }
 }
@@ -773,11 +990,18 @@ pub fn validate_theme(
             "コンテンツの幅の指定が不正です。",
         ));
     }
+    if !crate::models::shop_settings::THEME_PRESET_KEYS.contains(&input.theme_preset.as_str()) {
+        errors.push(FieldError::new(
+            "theme_preset",
+            "テーマプリセットの指定が不正です。",
+        ));
+    }
     let mut settings = current.clone();
     settings.theme_accent = accent;
     settings.theme_font = input.theme_font.clone();
     settings.theme_button_radius = input.theme_button_radius.clone();
     settings.theme_content_width = input.theme_content_width.clone();
+    settings.theme_preset = input.theme_preset.clone();
     if errors.is_empty() {
         Ok(settings)
     } else {
@@ -855,5 +1079,74 @@ mod tests {
             panic!("a negative id must be a field error");
         };
         assert!(errors.iter().any(|e| e.field == "homepage_page_id"));
+    }
+
+    #[test]
+    fn ranks_defaults_validate_and_carry_no_tier_rates() {
+        let current = ShopSettings::fallback();
+        let input = RankSettingsInput::from_settings(&current);
+        let settings = validate_ranks(&input, &current).expect("the defaults are valid");
+        assert_eq!(settings.rank_bronze_threshold_yen, 10_000);
+        assert_eq!(settings.rank_silver_threshold_yen, 50_000);
+        assert_eq!(settings.rank_gold_threshold_yen, 100_000);
+        // No tier rates: every tier falls back to the shop
+        // rate, so earn resolution is unchanged.
+        assert_eq!(settings.rank_bronze_earn_percent, None);
+        assert_eq!(settings.rank_silver_earn_percent, None);
+        assert_eq!(settings.rank_gold_earn_percent, None);
+    }
+
+    #[test]
+    fn ranks_reject_non_increasing_thresholds() {
+        let current = ShopSettings::fallback();
+        let mut input = RankSettingsInput::from_settings(&current);
+        input.rank_silver_threshold_yen = input.rank_bronze_threshold_yen.clone();
+        let Err(errors) = validate_ranks(&input, &current) else {
+            panic!("silver equal to bronze must be a field error");
+        };
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.field == "rank_silver_threshold_yen"),
+            "{errors:?}"
+        );
+        let mut input = RankSettingsInput::from_settings(&current);
+        input.rank_gold_threshold_yen = input.rank_silver_threshold_yen.clone();
+        let Err(errors) = validate_ranks(&input, &current) else {
+            panic!("gold equal to silver must be a field error");
+        };
+        assert!(errors.iter().any(|e| e.field == "rank_gold_threshold_yen"));
+    }
+
+    #[test]
+    fn ranks_parse_typed_percents_and_refuse_out_of_range() {
+        let current = ShopSettings::fallback();
+        let mut input = RankSettingsInput::from_settings(&current);
+        input.rank_bronze_earn_percent = "2".to_string();
+        input.rank_silver_earn_percent = "3".to_string();
+        input.rank_gold_earn_percent = "4".to_string();
+        let settings = validate_ranks(&input, &current).expect("typed percents are valid");
+        assert_eq!(settings.rank_bronze_earn_percent, Some(2));
+        assert_eq!(settings.rank_silver_earn_percent, Some(3));
+        assert_eq!(settings.rank_gold_earn_percent, Some(4));
+        let mut input = RankSettingsInput::from_settings(&current);
+        input.rank_bronze_earn_percent = "101".to_string();
+        let Err(errors) = validate_ranks(&input, &current) else {
+            panic!("a percent over 100 must be a field error");
+        };
+        assert!(
+            errors.iter().any(|e| e.field == "rank_bronze_earn_percent"),
+            "{errors:?}"
+        );
+        let mut input = RankSettingsInput::from_settings(&current);
+        input.rank_bronze_threshold_yen = "0".to_string();
+        let Err(errors) = validate_ranks(&input, &current) else {
+            panic!("a zero threshold must be a field error");
+        };
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.field == "rank_bronze_threshold_yen")
+        );
     }
 }

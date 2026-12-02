@@ -174,6 +174,9 @@ pub struct ProductDetailView {
     pub rating: RatingAggregate,
     /// Same-category products for the bottom row (up to 4).
     pub related: Vec<ProductCard>,
+    /// The visitor's recently-viewed products for the
+    /// チェック履歴 rail (the viewed product excluded).
+    pub recently_viewed: Vec<ProductCard>,
     /// One page of the product's reviews, in display order.
     pub reviews: Vec<ReviewCardView>,
     /// Reviews across all pages; 0 renders the empty state.

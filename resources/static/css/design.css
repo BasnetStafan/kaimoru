@@ -878,39 +878,6 @@ body.lightbox-open {
 .recently-viewed {
     margin: 2rem 0;
 }
-.recently-viewed-row {
-    display: flex;
-    gap: 1rem;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-}
-.recently-viewed-card {
-    flex: 0 0 8.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    text-decoration: none;
-    color: inherit;
-}
-.recently-viewed-card img {
-    width: 100%;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 0.5rem;
-}
-.recently-viewed-name {
-    font-size: 0.85rem;
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-.recently-viewed-price {
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-
 .restock-card {
     margin: 14px 0 0;
     padding: 12px 14px;
@@ -3397,4 +3364,31 @@ body.lightbox-open {
 .landing-page {
     max-width: 880px;
     margin: 0 auto;
+}
+
+/* Membership rank block on the member hub
+   (MERCHANT_FEATURES_SPEC section 4): current tier,
+   counted lifetime spend, and the climb to the next tier.
+   Token-driven like every storefront surface. */
+.rank-name {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-accent, inherit);
+    margin: 0.25rem 0;
+}
+.rank-spend, .rank-next {
+    margin: 0.25rem 0;
+    color: var(--color-text-muted, inherit);
+}
+.rank-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-surface-muted, #eee);
+    overflow: hidden;
+    margin-top: 0.5rem;
+}
+.rank-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--color-accent, #333);
 }

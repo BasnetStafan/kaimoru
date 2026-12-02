@@ -358,7 +358,7 @@ async fn recompute_totals(
     let fees = crate::services::shop_settings_service::load(pool)
         .await
         .fee_settings();
-    crate::services::cart_service::totals(lines, 0, 0, method, tax, fees)
+    crate::services::cart_service::totals(lines, 0, 0, method, false, tax, fees)
 }
 
 /// Renders the terminal-state page: the explanation and

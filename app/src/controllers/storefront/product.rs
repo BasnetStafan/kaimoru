@@ -89,6 +89,13 @@ async fn detail(
         },
     };
     let id = product.id;
+    // Recently-viewed history: rendering this page records
+    // the view in the session. The detail reads are
+    // public-gated in the repository, so a product in hand
+    // here is a public one by construction. The rails
+    // resolve the ids again at render time, so a product
+    // that later leaves the catalogue drops off silently.
+    crate::services::recently_viewed_service::record(&session, product.id).await;
     // The review section: one page of the list plus the summary
     // computed from the same rows.
     let sort = review_service::parse_sort(query.sort.as_deref());
@@ -239,6 +246,15 @@ async fn detail(
         None
     };
     let fees = settings.fee_settings();
+    // The チェック履歴 rail: this visitor's history resolved
+    // to cards, the viewed product itself excluded.
+    let recently_viewed = super::product_cards(
+        &pool,
+        viewer_id,
+        crate::services::recently_viewed_service::rail_products(&pool, &session, Some(product.id))
+            .await,
+    )
+    .await;
     let (earliest_off, latest_off) = settings.delivery_offsets();
     let today = crate::models::jst::jst_today();
     render(ProductDetailView {
@@ -273,6 +289,7 @@ async fn detail(
         picker,
         rating: section.aggregate,
         related,
+        recently_viewed,
         reviews: review_cards,
         review_total: section.total,
         points_for_one,

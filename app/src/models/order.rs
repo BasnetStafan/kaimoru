@@ -115,6 +115,10 @@ pub struct Order {
     pub noshi_name: Option<String>,
     /// The gift message-card text, when given.
     pub gift_message: Option<String>,
+    /// Whether the buyer chose gift wrapping.
+    pub gift_wrapping: bool,
+    /// The gift wrapping fee charged on this order, in yen.
+    pub gift_fee_yen: i64,
 }
 
 /// One row of the mypage hub's recent-orders block: the order
@@ -167,12 +171,19 @@ impl Order {
     /// The gift choice's display lines (のし / メッセージ）,
     /// empty when the shopper chose no gift options.
     pub fn gift_lines(&self) -> Vec<String> {
-        crate::models::gift::gift_display_lines(
+        let mut lines = crate::models::gift::gift_display_lines(
             &self.noshi_code,
             &self.noshi_label,
             self.noshi_name.as_deref(),
             self.gift_message.as_deref(),
-        )
+        );
+        if self.gift_wrapping {
+            lines.push(format!(
+                "ギフト包装： あり（{}）",
+                self.formatted_gift_fee()
+            ));
+        }
+        lines
     }
 
     pub fn delivery_request_display(&self) -> String {
@@ -233,6 +244,11 @@ impl Order {
     /// COD fee formatted for display.
     pub fn formatted_cod_fee(&self) -> String {
         crate::pricing::display_price(self.cod_fee_yen)
+    }
+
+    /// The gift wrapping fee formatted for display.
+    pub fn formatted_gift_fee(&self) -> String {
+        crate::pricing::display_price(self.gift_fee_yen)
     }
 
     /// The shipping carrier's Japanese label, when the
@@ -476,6 +492,8 @@ mod tests {
             noshi_label: "なし".to_string(),
             noshi_name: None,
             gift_message: None,
+            gift_wrapping: false,
+            gift_fee_yen: 0,
         }
     }
 

@@ -564,7 +564,7 @@ fn try_fit(
     let mut lines: Vec<CartLine> = base.to_vec();
     lines.extend(picked.iter().cloned());
     lines.push(candidate.clone());
-    let totals = cart_service::totals(&lines, 0, 0, None, tax, fees);
+    let totals = cart_service::totals(&lines, 0, 0, None, false, tax, fees);
     match budget_yen {
         Some(budget) if totals.total_yen > budget => {
             Err((totals.total_yen, totals.total_yen - budget))
@@ -655,7 +655,7 @@ pub async fn propose(
     // recommendations.
     let has_needs = !brief.must_have.is_empty() || !brief.nice_to_have.is_empty();
     if has_needs && !pool_has_need_match(&scored) {
-        let projected_totals = cart_service::totals(&human_lines, 0, 0, None, tax, fees);
+        let projected_totals = cart_service::totals(&human_lines, 0, 0, None, false, tax, fees);
         tracing::info!("agent proposal completed: no candidate matched any need");
         return Ok(AgentProposal {
             picks: Vec::new(),
@@ -705,7 +705,7 @@ pub async fn propose(
 
     let mut projected_lines = human_lines;
     projected_lines.extend(picks.iter().map(|(_, line)| line.clone()));
-    let projected_totals = cart_service::totals(&projected_lines, 0, 0, None, tax, fees);
+    let projected_totals = cart_service::totals(&projected_lines, 0, 0, None, false, tax, fees);
     tracing::info!(
         picks = picks.len(),
         over_budget = over_budget.len(),
@@ -805,7 +805,7 @@ async fn apply_locked(
         let lines = cart_service::lines(pool, owner).await?;
         return Ok(AgentApplyOutcome {
             landed: Vec::new(),
-            totals: cart_service::totals(&lines, 0, 0, None, tax, fees),
+            totals: cart_service::totals(&lines, 0, 0, None, false, tax, fees),
         });
     }
     if replace_previous {
@@ -833,7 +833,7 @@ async fn apply_locked(
     tracing::info!(landed = landed.len(), "agent proposal applied");
     Ok(AgentApplyOutcome {
         landed,
-        totals: cart_service::totals(&lines, 0, 0, None, tax, fees),
+        totals: cart_service::totals(&lines, 0, 0, None, false, tax, fees),
     })
 }
 

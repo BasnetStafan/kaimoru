@@ -70,6 +70,9 @@ pub async fn list(
         nav: "customers",
         q,
         customers: rows,
+        rank_settings: crate::services::shop_settings_service::load(&pool)
+            .await
+            .rank_settings(),
         page: Page::new(page_no, total, limit, base),
     })
 }

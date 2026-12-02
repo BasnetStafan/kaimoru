@@ -24,7 +24,8 @@ use tower_sessions::Session;
 
 use super::{db_error, layout_for, render, set_flash};
 use crate::services::admin::shop_settings_service::{
-    self, PointsSettingsInput, ShippingSettingsInput, ShopSettingsInput, ThemeSettingsInput,
+    self, PointsSettingsInput, RankSettingsInput, ShippingSettingsInput, ShopSettingsInput,
+    ThemeSettingsInput,
 };
 use crate::session::CurrentAdmin;
 use crate::validation::field_error;
@@ -43,6 +44,10 @@ pub fn router() -> Router<PgPool> {
         .route(
             "/admin/settings/shop/points",
             axum::routing::post(update_points),
+        )
+        .route(
+            "/admin/settings/shop/ranks",
+            axum::routing::post(update_ranks),
         )
         .route("/admin/settings/theme", get(theme_page).post(update_theme))
 }
@@ -198,6 +203,7 @@ pub async fn page(
                 PointsSettingsInput::from_settings(&settings),
                 payment_methods_label(),
             );
+            view.rank_values = RankSettingsInput::from_settings(&settings);
             view.form_ticket = settings_ticket(&pool, &session).await;
             view.homepage_options =
                 homepage_options(&pool, &view.values.homepage_page_id.clone()).await;
@@ -281,6 +287,7 @@ pub async fn update(
                 PointsSettingsInput::from_settings(&current),
                 payment_methods_label(),
             );
+            view.rank_values = RankSettingsInput::from_settings(&current);
             view.shop_name_error = field_error(&errors, "shop_name");
             view.tagline_error = field_error(&errors, "tagline");
             view.shop_description_error = field_error(&errors, "shop_description");
@@ -315,6 +322,7 @@ pub async fn update(
                 PointsSettingsInput::from_settings(&current),
                 payment_methods_label(),
             );
+            view.rank_values = RankSettingsInput::from_settings(&current);
             view.homepage_page_id_error = Some(error.message.clone());
             view.form_ticket = settings_ticket(&pool, &session).await;
             view.homepage_options =
@@ -394,6 +402,8 @@ pub async fn update_shipping(
         shipping_flat_yen: field("shipping_flat_yen"),
         free_shipping_threshold_yen: field("free_shipping_threshold_yen"),
         cod_fee_yen: field("cod_fee_yen"),
+        gift_enabled: pairs.iter().any(|(k, v)| k == "gift_enabled" && v == "on"),
+        gift_fee_yen: field("gift_fee_yen"),
         delivery_earliest_offset_days: field("delivery_earliest_offset_days"),
         delivery_latest_offset_days: field("delivery_latest_offset_days"),
         disabled_delivery_slots: crate::models::delivery::DELIVERY_SLOTS
@@ -423,10 +433,12 @@ pub async fn update_shipping(
                 PointsSettingsInput::from_settings(&current),
                 payment_methods_label(),
             );
+            view.rank_values = RankSettingsInput::from_settings(&current);
             view.shipping_flat_error = field_error(&errors, "shipping_flat_yen");
             view.free_shipping_threshold_error =
                 field_error(&errors, "free_shipping_threshold_yen");
             view.cod_fee_error = field_error(&errors, "cod_fee_yen");
+            view.gift_fee_error = field_error(&errors, "gift_fee_yen");
             view.delivery_earliest_error = field_error(&errors, "delivery_earliest_offset_days");
             view.delivery_latest_error = field_error(&errors, "delivery_latest_offset_days");
             view.form_ticket = settings_ticket(&pool, &session).await;
@@ -495,6 +507,7 @@ pub async fn update_points(
                 input,
                 payment_methods_label(),
             );
+            view.rank_values = RankSettingsInput::from_settings(&current);
             view.points_earn_error = field_error(&errors, "points_earn_percent");
             view.points_expiry_error = field_error(&errors, "points_expiry_days");
             view.form_ticket = settings_ticket(&pool, &session).await;
@@ -504,6 +517,81 @@ pub async fn update_points(
     match shop_settings_service::update_settings(&pool, admin.id, &settings, expected).await {
         Ok(()) => {
             set_flash(&session, "ポイント設定を保存しました").await;
+            Redirect::to("/admin/settings/shop").into_response()
+        }
+        Err(crate::error::AppError::Conflict(_)) => settings_stale(&session).await,
+        Err(e) => db_error("shop settings", e),
+    }
+}
+
+/// Handles the membership-rank section's save
+/// (MERCHANT_FEATURES_SPEC section 4): the same ticket
+/// discipline as the other sections.
+pub async fn update_ranks(
+    State(pool): State<PgPool>,
+    CurrentAdmin(admin): CurrentAdmin,
+    session: Session,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let submitted_ticket = pairs
+        .iter()
+        .find(|(name, _)| name == "form_ticket")
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default();
+    let Some(expected) = crate::services::form_ticket_service::consume(
+        &session,
+        SETTINGS_TICKET_SCOPE,
+        &submitted_ticket,
+    )
+    .await
+    else {
+        return settings_stale(&session).await;
+    };
+    let field = |name: &str| {
+        pairs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    };
+    let input = RankSettingsInput {
+        rank_bronze_threshold_yen: field("rank_bronze_threshold_yen"),
+        rank_silver_threshold_yen: field("rank_silver_threshold_yen"),
+        rank_gold_threshold_yen: field("rank_gold_threshold_yen"),
+        rank_bronze_earn_percent: field("rank_bronze_earn_percent"),
+        rank_silver_earn_percent: field("rank_silver_earn_percent"),
+        rank_gold_earn_percent: field("rank_gold_earn_percent"),
+    };
+    let current = match shop_settings_service::get_settings(&pool).await {
+        Ok(current) => current,
+        Err(e) => return db_error("shop settings", e),
+    };
+    let settings = match shop_settings_service::validate_ranks(&input, &current) {
+        Ok(settings) => settings,
+        Err(errors) => {
+            let mut view = ShopSettingsView::new(
+                layout_for(&pool, &admin, &session).await,
+                ShopSettingsInput::from(&current),
+                ShippingSettingsInput::from_settings(&current),
+                PointsSettingsInput::from_settings(&current),
+                payment_methods_label(),
+            );
+            view.rank_values = input;
+            view.rank_bronze_threshold_error = field_error(&errors, "rank_bronze_threshold_yen");
+            view.rank_silver_threshold_error = field_error(&errors, "rank_silver_threshold_yen");
+            view.rank_gold_threshold_error = field_error(&errors, "rank_gold_threshold_yen");
+            view.rank_bronze_percent_error = field_error(&errors, "rank_bronze_earn_percent");
+            view.rank_silver_percent_error = field_error(&errors, "rank_silver_earn_percent");
+            view.rank_gold_percent_error = field_error(&errors, "rank_gold_earn_percent");
+            view.form_ticket = settings_ticket(&pool, &session).await;
+            view.homepage_options =
+                homepage_options(&pool, &view.values.homepage_page_id.clone()).await;
+            return render(view);
+        }
+    };
+    match shop_settings_service::update_settings(&pool, admin.id, &settings, expected).await {
+        Ok(()) => {
+            set_flash(&session, "会員ランク設定を保存しました").await;
             Redirect::to("/admin/settings/shop").into_response()
         }
         Err(crate::error::AppError::Conflict(_)) => settings_stale(&session).await,
@@ -527,6 +615,9 @@ pub struct ThemeForm {
     /// Content width key.
     #[serde(default)]
     theme_content_width: String,
+    /// Theme preset key.
+    #[serde(default)]
+    theme_preset: String,
     /// The settings form ticket (the shared scope).
     #[serde(default)]
     form_ticket: String,
@@ -579,15 +670,24 @@ pub async fn update_theme(
     else {
         return theme_stale(&session).await;
     };
+    let current = match shop_settings_service::get_settings(&pool).await {
+        Ok(current) => current,
+        Err(e) => return db_error("theme settings", e),
+    };
     let input = ThemeSettingsInput {
         theme_accent: form.theme_accent,
         theme_font: form.theme_font,
         theme_button_radius: form.theme_button_radius,
         theme_content_width: form.theme_content_width,
-    };
-    let current = match shop_settings_service::get_settings(&pool).await {
-        Ok(current) => current,
-        Err(e) => return db_error("theme settings", e),
+        // A post that carries no preset at all (a client
+        // older than the picker) keeps the stored one:
+        // the field only ever changes when a key is named,
+        // and a named key still has to pass the closed set.
+        theme_preset: if form.theme_preset.is_empty() {
+            current.theme_preset.clone()
+        } else {
+            form.theme_preset
+        },
     };
     let settings = match shop_settings_service::validate_theme(&input, &current) {
         Ok(settings) => settings,
@@ -597,6 +697,7 @@ pub async fn update_theme(
             view.font_error = field_error(&errors, "theme_font");
             view.radius_error = field_error(&errors, "theme_button_radius");
             view.width_error = field_error(&errors, "theme_content_width");
+            view.preset_error = field_error(&errors, "theme_preset");
             view.form_ticket = settings_ticket(&pool, &session).await;
             return render(view);
         }

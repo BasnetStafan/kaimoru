@@ -128,6 +128,7 @@ fn to_customer(r: AdminCustomerWithTotal) -> AdminCustomer {
         r_score: None,
         f_score: None,
         m_score: None,
+        rank_spend_yen: 0,
     }
 }
 

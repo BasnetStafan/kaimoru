@@ -167,6 +167,7 @@
                     <p class="form-note">※ 配送希望日時は目安です。交通事情や天候などにより、ご希望に添えない場合があります。</p>
                 </section>
 
+                {% if gift_enabled %}
                 <section class="checkout-card">
                     <h2><span class="section-num">04</span>ギフト</h2>
                     <div class="field-row">
@@ -188,8 +189,19 @@
                         <textarea id="gift_message" name="gift_message" rows="3">{{ values.gift_message }}</textarea>
                         {% if let Some(error) = errors.gift_message %}<p class="field-error">{{ error }}</p>{% endif %}
                     </div>
+                    {% if gift_fee_yen > 0 %}
+                    <div class="field-row">
+                        <label>
+                            <input type="checkbox" name="gift_wrapping" value="on" {% if values.gift_wrapping %}checked{% endif %}>
+                            ギフト包装（+{{ formatted_gift_fee_amount() }}）
+                        </label>
+                    </div>
+                    <p class="form-note">※ のし・メッセージカードは無料です。ギフト包装には別途料金がかかります。</p>
+                    {% else %}
                     <p class="form-note">※ ギフトの料金は無料です。</p>
+                    {% endif %}
                 </section>
+                {% endif %}
             </div>
 
             <aside class="checkout-side">
@@ -205,6 +217,7 @@
                             <div><dt>送料割引</dt><dd>−{{ formatted_shipping_discount() }}</dd></div>
                         {% endif %}
                         {% if totals.cod_fee_yen > 0 %}<div><dt>代引き手数料</dt><dd>{{ formatted_cod_fee() }}</dd></div>{% endif %}
+                        {% if totals.gift_fee_yen > 0 %}<div><dt>ギフト包装料</dt><dd>{{ formatted_gift_fee() }}</dd></div>{% endif %}
                         <div class="totals-grand"><dt>合計</dt><dd>{{ formatted_total() }}<span class="tax-note">（内消費税 {{ formatted_tax_total() }}）</span></dd></div>
                     </dl>
                     {% if !totals.tax_breakdown.is_empty() %}

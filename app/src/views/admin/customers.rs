@@ -18,6 +18,9 @@ pub struct CustomerListView {
     pub q: String,
     /// The rows of this page.
     pub customers: Vec<AdminCustomer>,
+    /// The current rank settings: the rows' rank labels
+    /// derive from their counted spend under these.
+    pub rank_settings: crate::models::shop_settings::RankSettings,
     /// Pagination state.
     pub page: Page,
 }

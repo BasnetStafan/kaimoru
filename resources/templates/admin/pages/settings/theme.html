@@ -10,6 +10,36 @@
 <form method="post" action="/admin/settings/theme" class="admin-form" data-unsaved-guard>
 <input type="hidden" name="form_ticket" value="{{ form_ticket }}">
     <section class="admin-form-section">
+        <h2 class="admin-form-section-title">テーマプリセット</h2>
+        <p class="admin-field-help">店舗の基本デザインです。この下の細かな設定（色・フォント・ボタンの角・幅）は、選んだプリセットの上から重ねて調整されます。</p>
+        <div class="theme-preset-grid" role="radiogroup" aria-label="テーマプリセット">
+            <label class="theme-preset-card">
+                <input type="radio" name="theme_preset" value="default"{% if values.theme_preset == "default" %} checked{% endif %}>
+                <span class="theme-preset-name">デフォルト</span>
+                <span class="theme-preset-desc">今までの見た目そのままです。</span>
+            </label>
+            <label class="theme-preset-card">
+                <input type="radio" name="theme_preset" value="bold"{% if values.theme_preset == "bold" %} checked{% endif %}>
+                <span class="theme-preset-name">ボールド</span>
+                <span class="theme-preset-desc">強い色と大きめの文字、密度の高いカードで、力強く見せます。</span>
+            </label>
+            <label class="theme-preset-card">
+                <input type="radio" name="theme_preset" value="minimal"{% if values.theme_preset == "minimal" %} checked{% endif %}>
+                <span class="theme-preset-name">ミニマル</span>
+                <span class="theme-preset-desc">白黒基調で角ばった形、影のないフラットな見た目です。</span>
+            </label>
+            <label class="theme-preset-card">
+                <input type="radio" name="theme_preset" value="soft"{% if values.theme_preset == "soft" %} checked{% endif %}>
+                <span class="theme-preset-name">ソフト</span>
+                <span class="theme-preset-desc">暖かい色味と大きめの丸み、やわらかい影のデザインです。</span>
+            </label>
+        </div>
+        {% if let Some(message) = preset_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </section>
+
+    <section class="admin-form-section">
         <h2 class="admin-form-section-title">テーマ</h2>
         <label>アクセントカラー <span class="badge-optional">任意</span>
             <span class="theme-accent-row">

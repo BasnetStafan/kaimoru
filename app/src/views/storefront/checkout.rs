@@ -98,6 +98,10 @@ pub trait TotalsDisplay {
     fn formatted_cod_fee(&self) -> String {
         crate::pricing::display_price(self.totals().cod_fee_yen)
     }
+    /// Gift wrapping fee formatted.
+    fn formatted_gift_fee(&self) -> String {
+        crate::pricing::display_price(self.totals().gift_fee_yen)
+    }
     /// Grand total formatted.
     fn formatted_total(&self) -> String {
         crate::pricing::display_price(self.totals().total_yen)
@@ -180,6 +184,12 @@ pub struct CheckoutView {
     /// The member's saved addresses for the delivery picker
     /// (empty for guests and empty books).
     pub saved_addresses: Vec<crate::models::MemberAddress>,
+    /// Whether the gift section renders at all (the shop's
+    /// gift switch).
+    pub gift_enabled: bool,
+    /// The configured gift wrapping fee in yen (the
+    /// wrapping choice is offered only when positive).
+    pub gift_fee_yen: i64,
 }
 
 impl CheckoutView {
@@ -187,6 +197,12 @@ impl CheckoutView {
     /// order (the same fixed list the delivery slots use).
     pub fn noshi_kinds(&self) -> &'static [crate::models::gift::NoshiKind] {
         crate::models::gift::NOSHI_KINDS
+    }
+
+    /// The gift wrapping fee formatted for the checkbox
+    /// label.
+    pub fn formatted_gift_fee_amount(&self) -> String {
+        crate::pricing::display_price(self.gift_fee_yen)
     }
 }
 

@@ -105,6 +105,11 @@ pub struct CheckoutFlow {
     /// Gift message-card text as typed.
     #[serde(default)]
     pub gift_message: String,
+    /// Whether the buyer chose gift wrapping (the paid
+    /// option, MERCHANT_FEATURES_SPEC section 7). Sessions
+    /// saved before the feature deserialize as false.
+    #[serde(default)]
+    pub gift_wrapping: bool,
     /// Points the member chose to spend (EC V2 core 1),
     /// picked on the payment step. Members only: a guest
     /// flow carrying a value is ignored at placement.
@@ -135,6 +140,7 @@ impl CheckoutFlow {
             noshi: String::new(),
             noshi_name: String::new(),
             gift_message: String::new(),
+            gift_wrapping: false,
             points_to_use: 0,
         }
     }
@@ -164,7 +170,7 @@ impl CheckoutFlow {
     /// reads as no gift options here, and placement
     /// re-validates and rejects it there.
     pub fn gift_lines(&self) -> Vec<String> {
-        match crate::models::gift::validate_gift_options(
+        let mut lines = match crate::models::gift::validate_gift_options(
             &self.noshi,
             &self.noshi_name,
             &self.gift_message,
@@ -176,7 +182,11 @@ impl CheckoutFlow {
                 gift.gift_message.as_deref(),
             ),
             Err(_) => Vec::new(),
+        };
+        if self.gift_wrapping {
+            lines.push("ギフト包装： あり".to_string());
         }
+        lines
     }
 
     /// Fills the delivery fields that are still empty from the
@@ -679,6 +689,7 @@ pub async fn place_order(
         outcome.discount_yen(),
         outcome.shipping_discount_yen,
         Some(flow.payment_method),
+        gift.wrapping,
         crate::services::tax_service::TaxParams {
             standard_rate_percent: standard_rate,
             rounding: crate::models::tax::TaxRounding::configured(),
@@ -714,6 +725,29 @@ pub async fn place_order(
             crate::messages::payment_method_limit_message(flow.payment_method.label(), max),
         ));
     }
+    // The member's rank earn percent for this order's earn
+    // snapshot (MERCHANT_FEATURES_SPEC section 4): resolved
+    // from lifetime counted spend BEFORE this order exists,
+    // so an order never lifts its own rate. A failed read
+    // falls back to no tier rate (the shop rate applies),
+    // never to a failed placement.
+    let rank_earn_percent = if settings.points_settings().enabled {
+        match owner.user_id() {
+            Some(user_id) => crate::services::member_rank_service::tier_earn_percent(
+                pool,
+                user_id,
+                &settings.rank_settings(),
+            )
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!(user_id, "rank earn percent failed: {e}");
+                None
+            }),
+            None => None,
+        }
+    } else {
+        None
+    };
     let order_id = write_order(
         &mut tx,
         owner,
@@ -728,6 +762,7 @@ pub async fn place_order(
         delivery_slot_label,
         &gift,
         settings.points_settings(),
+        rank_earn_percent,
     )
     .await?;
 
@@ -783,15 +818,29 @@ async fn validated_delivery_and_gift(
     // The gift options are re-validated with the delivery
     // request: a tampered noshi code or an over-cap text
     // carried in the session fails the placement whole, it
-    // is never clamped and no order is written.
-    let gift = match crate::models::gift::validate_gift_options(
-        &flow.noshi,
-        &flow.noshi_name,
-        &flow.gift_message,
-    ) {
-        Ok(gift) => gift,
-        Err(e) => return Err(PlaceError::DeliveryInvalid(e.message())),
+    // is never clamped and no order is written. While the
+    // gift switch is off the section does not exist, so
+    // carried values are ignored and the defaults stored —
+    // the points programme-off precedent: a stale or
+    // crafted flow still places, with no gift options.
+    let mut gift = if settings.gift_enabled {
+        match crate::models::gift::validate_gift_options(
+            &flow.noshi,
+            &flow.noshi_name,
+            &flow.gift_message,
+        ) {
+            Ok(gift) => gift,
+            Err(e) => return Err(PlaceError::DeliveryInvalid(e.message())),
+        }
+    } else {
+        crate::models::gift::ValidGift::default()
     };
+    // The wrapping choice counts only while a fee is
+    // configured: the checkbox is offered exactly then,
+    // so a carried `true` at any other time is stale or
+    // crafted and stores as no wrapping (and totals,
+    // reading the same settings fee, charge nothing).
+    gift.wrapping = settings.gift_enabled && settings.gift_fee_yen > 0 && flow.gift_wrapping;
     Ok((delivery_date, delivery_slot, delivery_slot_label, gift))
 }
 
@@ -918,6 +967,7 @@ async fn write_order(
     delivery_slot_label: &'static str,
     gift: &crate::models::gift::ValidGift,
     points: crate::models::shop_settings::PointsSettings,
+    rank_earn_percent: Option<i32>,
 ) -> Result<i64, PlaceError> {
     // Points the member spends on this order (EC V2 core 1):
     // members only, programme on, clamped to the total. The
@@ -965,6 +1015,8 @@ async fn write_order(
             noshi_label: gift.noshi_label.to_string(),
             noshi_name: gift.noshi_name.clone(),
             gift_message: gift.gift_message.clone(),
+            gift_wrapping: gift.wrapping,
+            gift_fee_yen: totals.gift_fee_yen,
             points_used_yen: points_to_use,
         },
     )
@@ -984,7 +1036,13 @@ async fn write_order(
                 quantity: line.quantity,
                 tax_class_code: line.tax_class_code.clone(),
                 rate_percent: line.tax_rate_percent,
-                points_earn_percent: row.points_earn_percent.unwrap_or(points.earn_percent),
+                // Per-line earn rate: the product's own rate
+                // wins, then the member's rank rate when one
+                // is configured, then the shop rate.
+                points_earn_percent: row
+                    .points_earn_percent
+                    .or(rank_earn_percent)
+                    .unwrap_or(points.earn_percent),
             }
         })
         .collect();
@@ -1341,6 +1399,7 @@ mod tests {
             noshi: String::new(),
             noshi_name: String::new(),
             gift_message: String::new(),
+            gift_wrapping: false,
             points_to_use: 0,
         }
     }

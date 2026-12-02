@@ -289,6 +289,11 @@ pub struct AdminCustomer {
     pub f_score: Option<i32>,
     /// RFM monetary band (1-5), when scored.
     pub m_score: Option<i32>,
+    /// Counted lifetime spend in yen (the rank rules'
+    /// definition: non-cancelled orders, net of refunds).
+    /// Filled by the service from the rank aggregate,
+    /// never selected by the list query.
+    pub rank_spend_yen: i64,
 }
 
 /// One member's full profile for the admin detail screen.
@@ -334,6 +339,14 @@ pub struct AdminCustomerDetail {
 }
 
 impl AdminCustomer {
+    /// The membership-rank label from the counted lifetime
+    /// spend under the given rank settings.
+    pub fn rank_label(&self, settings: &crate::models::shop_settings::RankSettings) -> String {
+        crate::models::member_rank::rank_for_spend(self.rank_spend_yen, settings)
+            .label()
+            .to_string()
+    }
+
     /// The RFM bands as one label, `R4 F5 M3`, or `—`
     /// when the member is unscored.
     pub fn rfm_label(&self) -> String {

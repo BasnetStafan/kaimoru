@@ -52,7 +52,7 @@ async fn view(pool: &PgPool, owner: &CartOwner) -> Result<ApiCart, AppError> {
     let fees = crate::services::shop_settings_service::load(pool)
         .await
         .fee_settings();
-    let totals = cart_service::totals(&lines, 0, 0, None, tax, fees);
+    let totals = cart_service::totals(&lines, 0, 0, None, false, tax, fees);
     Ok(ApiCart {
         lines: lines
             .iter()

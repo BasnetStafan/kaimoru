@@ -44,8 +44,10 @@ pub struct RfmQuery {
 /// How many leaders the leaderboard shows.
 const LEADERBOARD_LEN: usize = 10;
 
-/// Shapes one scored member into a display row.
-fn to_row(member: &ScoredMember) -> RfmRow {
+/// Shapes one scored member into a display row; the rank
+/// label derives from the member's M under the current
+/// rank settings (the same counted-spend definition).
+fn to_row(member: &ScoredMember, ranks: &crate::models::shop_settings::RankSettings) -> RfmRow {
     RfmRow {
         user_id: member.user_id,
         name: format!("{} {}", member.family_name, member.given_name),
@@ -58,6 +60,9 @@ fn to_row(member: &ScoredMember) -> RfmRow {
         f_band: member.f_band,
         m_band: member.m_band,
         segment_label: member.segment.label().to_string(),
+        rank_label: crate::models::member_rank::rank_for_spend(member.m_yen, ranks)
+            .label()
+            .to_string(),
     }
 }
 
@@ -77,6 +82,9 @@ pub async fn page(
         Ok(v) => v,
         Err(e) => return db_error("rfm", e),
     };
+    let rank_settings = crate::services::shop_settings_service::load(&pool)
+        .await
+        .rank_settings();
     let population = members.len() as i64;
     let segments = rfm_service::segment_counts(&members)
         .into_iter()
@@ -87,7 +95,11 @@ pub async fn page(
         .collect();
     let mut by_m = members.clone();
     by_m.sort_by(|a, b| b.m_yen.cmp(&a.m_yen).then(a.user_id.cmp(&b.user_id)));
-    let leaders = by_m.iter().take(LEADERBOARD_LEN).map(to_row).collect();
+    let leaders = by_m
+        .iter()
+        .take(LEADERBOARD_LEN)
+        .map(|m| to_row(m, &rank_settings))
+        .collect();
     let mut table = members;
     match sort {
         "f" => table.sort_by(|a, b| b.f_count.cmp(&a.f_count).then(a.user_id.cmp(&b.user_id))),
@@ -99,7 +111,7 @@ pub async fn page(
         .iter()
         .skip(offset.max(0) as usize)
         .take(limit.max(0) as usize)
-        .map(to_row)
+        .map(|m| to_row(m, &rank_settings))
         .collect();
     let base = Page::base_with("/admin/rfm", &filter_query(&[("sort", Some(sort))]));
     render(RfmView {

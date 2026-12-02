@@ -881,6 +881,8 @@ fn sample_order() -> Order {
         noshi_label: "なし".to_string(),
         noshi_name: None,
         gift_message: None,
+        gift_wrapping: false,
+        gift_fee_yen: 0,
     }
 }
 

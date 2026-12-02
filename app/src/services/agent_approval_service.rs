@@ -308,7 +308,7 @@ pub async fn cart_state(
     let fees = crate::services::shop_settings_service::load(pool)
         .await
         .fee_settings();
-    let totals = cart_service::totals(&lines, 0, 0, None, tax, fees);
+    let totals = cart_service::totals(&lines, 0, 0, None, false, tax, fees);
     Ok((lines, totals))
 }
 
@@ -713,6 +713,7 @@ mod tests {
             discount_yen: 0,
             shipping_yen,
             shipping_discount_yen: 0,
+            gift_fee_yen: 0,
             cod_fee_yen,
             total_yen,
             free_shipping_remaining_yen: 0,
@@ -742,6 +743,7 @@ mod tests {
             noshi: String::new(),
             noshi_name: String::new(),
             gift_message: String::new(),
+            gift_wrapping: false,
             points_to_use: 0,
         }
     }

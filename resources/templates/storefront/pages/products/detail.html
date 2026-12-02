@@ -17,7 +17,6 @@
             </div>
             <div class="detail-buy">
                 <h1>{{ product.name }}</h1>
-                <div data-recently-viewed-record data-id="{{ product.id }}" data-name="{{ product.name }}" data-price="{{ product.formatted_price() }}(税込)" data-image="{{ product.image_path }}" hidden></div>
                 {% if rating.rating_count > 0 %}
                     <p class="rating"><span class="stars">★</span>{{ rating.average_text() }} <span class="rating-note">評価（{{ rating.rating_count }}件）</span></p>
                 {% else %}
@@ -177,7 +176,7 @@
 
         {% if !related.is_empty() %}
             <div class="detail-section">
-                <h2>同じカテゴリーの商品</h2>
+                <h2>おすすめ商品</h2>
                 <div class="product-grid">
                     {% for card in related %}
                         {% include "storefront/parts/product_card.html" %}
@@ -186,10 +185,16 @@
             </div>
         {% endif %}
 
-    <section class="recently-viewed" data-recently-viewed hidden>
+    {% if !recently_viewed.is_empty() %}
+    <section class="recently-viewed">
         <h2>最近見た商品</h2>
-        <div class="recently-viewed-row" data-recently-viewed-row></div>
+        <div class="product-grid">
+            {% for card in recently_viewed %}
+                {% include "storefront/parts/product_card.html" %}
+            {% endfor %}
+        </div>
     </section>
+    {% endif %}
         <div class="buy-bar">
             <span class="buy-bar-name">{{ product.name }}</span>
             <p class="buy-bar-price"><span data-buy-bar-price>{{ product.formatted_price() }}</span><span class="tax-note">(税込)</span></p>

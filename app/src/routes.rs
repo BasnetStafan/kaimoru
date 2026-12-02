@@ -151,6 +151,7 @@ pub fn create_router(
     // public pointer MCP clients follow to the authorization
     // server, and it answers 404 while OAuth is inactive.
     let crawler_docs = controllers::storefront::sitemap::router()
+        .merge(controllers::storefront::feed::router())
         .merge(controllers::storefront::oauth_metadata::router())
         .merge(controllers::storefront::blog::feed_router())
         .with_state(pool.clone())

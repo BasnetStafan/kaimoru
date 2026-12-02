@@ -3095,6 +3095,38 @@ button.danger,
     flex: none;
 }
 
+/* Theme preset picker (MERCHANT_FEATURES_SPEC section
+   9): radio cards above the fine-tuning knobs. */
+.theme-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+}
+.theme-preset-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+}
+.theme-preset-card:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+.theme-preset-card input {
+    align-self: flex-start;
+}
+.theme-preset-name {
+    font-weight: 700;
+}
+.theme-preset-desc {
+    font-size: 0.85rem;
+    color: var(--muted-strong, #555);
+}
+
 /* Code fields (CMS_SPEC §10): the HTML block's field
    in the block editor and the per-item custom CSS
    fields. A monospace face with wrapping off (so a

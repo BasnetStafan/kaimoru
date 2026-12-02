@@ -13,6 +13,7 @@ pub mod category_index;
 pub mod checkout;
 pub mod contact;
 pub mod favorites;
+pub mod feed;
 pub mod home;
 pub mod login;
 pub mod mcp_draft;

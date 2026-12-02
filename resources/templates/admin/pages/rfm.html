@@ -25,7 +25,7 @@
 {% else %}
 <div class="admin-table-scroll"><table class="admin-table">
     <thead>
-        <tr><th>順位</th><th>氏名</th><th>M（累計・返金差引後）</th><th>F（件数）</th><th>R（日数）</th><th>スコア R/F/M</th><th>セグメント</th></tr>
+        <tr><th>順位</th><th>氏名</th><th>M（累計・返金差引後）</th><th>F（件数）</th><th>R（日数）</th><th>スコア R/F/M</th><th>セグメント</th><th>ランク</th></tr>
     </thead>
     <tbody>
         {% for row in leaders %}
@@ -37,6 +37,7 @@
             <td class="num">{{ row.r_days }}日</td>
             <td class="num">{{ row.r_band }} / {{ row.f_band }} / {{ row.m_band }}</td>
             <td>{{ row.segment_label }}</td>
+            <td>{{ row.rank_label }}</td>
         </tr>
         {% endfor %}
     </tbody>
@@ -54,7 +55,7 @@
 {% else %}
 <div class="admin-table-scroll"><table class="admin-table">
     <thead>
-        <tr><th>氏名</th><th>メールアドレス</th><th>R（最終注文）</th><th>F（件数）</th><th>M（累計・返金差引後）</th><th>スコア R/F/M</th><th>セグメント</th></tr>
+        <tr><th>氏名</th><th>メールアドレス</th><th>R（最終注文）</th><th>F（件数）</th><th>M（累計・返金差引後）</th><th>スコア R/F/M</th><th>セグメント</th><th>ランク</th></tr>
     </thead>
     <tbody>
         {% for row in rows %}
@@ -66,6 +67,7 @@
             <td class="num">{{ row.m_display }}</td>
             <td class="num">{{ row.r_band }} / {{ row.f_band }} / {{ row.m_band }}</td>
             <td>{{ row.segment_label }}</td>
+            <td>{{ row.rank_label }}</td>
         </tr>
         {% endfor %}
     </tbody>

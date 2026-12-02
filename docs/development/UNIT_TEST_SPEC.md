@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 437 -->
+<!-- MAX_UT_ID: 460 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -868,6 +868,49 @@
 |---|---|---|---|---|---|
 | UT-300 | app/src/models/variant.rs - models::variant::cartesian (line 119) | cartesian（doc テスト） | 変換・doc例 | doc コメントの例どおり、軸ごとの直積が [[1, 3], [2, 3]] になり、空の軸リストでは空の組合せ1つになること | Pass |
 | UT-301 | app/src/models/variant.rs - models::variant::signature_for (line 98) | signature_for（doc テスト） | 変換・doc例 | doc コメントの例どおり、[3, 7] は "3-7"、空は "" になること | Pass |
+
+### app / models::member_rank
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-438 | models::member_rank::tests::spend_below_bronze_is_no_rank | models::member_rank | 最初のしきい値未満でのランク導出 | ブロンズのしきい値未満の累計購入金額（0を含む）はランクなしになること | Pass |
+| UT-439 | models::member_rank::tests::spend_on_a_threshold_earns_the_tier | models::member_rank | ランク境界ルール | しきい値ちょうどの累計購入金額でそのランクになり、1円下では1つ下のランクにとどまること | Pass |
+| UT-440 | models::member_rank::tests::tier_rates_default_to_none | models::member_rank | ランク別付与率のデフォルト不活性 | フォールバックのランク設定では全ランクの付与率が None になり、注文時の付与は従来どおり店舗レートにフォールスルーすること | Pass |
+| UT-441 | models::member_rank::tests::next_tier_reports_the_remaining_spend | models::member_rank | 次ランク計算 | 次ランクは次のランク名と、そのしきい値までの残額（円）を正確に返し、最上位ランクには次ランクがないこと | Pass |
+| UT-442 | models::member_rank::tests::progress_is_a_clamped_share_of_the_span | models::member_rank | 進捗バーの割合 | 進捗は現在のランク区間のうち消化した割合で、0〜100にクランプされ、最上位ランクでは100になること | Pass |
+
+### app / services::admin::shop_settings_service
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-443 | services::admin::shop_settings_service::tests::ranks_defaults_validate_and_carry_no_tier_rates | services::admin::shop_settings_service | ランクフォームのデフォルト | 保存済みデフォルト（10,000円／50,000円／100,000円、付与率は空欄）が検証を通り、全ランクの付与率が None の行を生成すること | Pass |
+| UT-444 | services::admin::shop_settings_service::tests::ranks_reject_non_increasing_thresholds | services::admin::shop_settings_service | ランクしきい値の順序 | シルバーをブロンズと同額にするとシルバーのフィールドでエラーになり、ゴールドをシルバーと同額にするとゴールドのフィールドでエラーになること（すべての金額がちょうど1つのランクに対応する） | Pass |
+| UT-445 | services::admin::shop_settings_service::tests::ranks_parse_typed_percents_and_refuse_out_of_range | services::admin::shop_settings_service | ランク付与率としきい値の範囲 | 入力した付与率2/3/4が Some(2)/Some(3)/Some(4) にパースされ、付与率101としきい値0はそれぞれ自身のフィールドのエラーになること | Pass |
+
+### app / services::product_service
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-446 | services::product_service::tests::related_chain_prefers_also_bought_then_category_then_newest | services::product_service | おすすめレールの出典優先順位 | 組み立てたレールは「一緒に買われている商品」、同カテゴリ、新着の順に並び、各商品は出典をまたいで最大1回だけ現れること | Pass |
+| UT-447 | services::product_service::tests::related_chain_drops_the_viewed_product_and_caps | services::product_service | おすすめレールの自己除外と上限 | 新着の出典に含まれる閲覧中の商品が除外され、レールは RELATED_LIMIT（4）で頭打ちになること | Pass |
+
+### app / services::feed_service
+
+| Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
+|---|---|---|---|---|---|
+| UT-448 | services::feed_service::tests::plain_text_strips_markup_and_collapses_whitespace | services::feed_service | フィード説明文の平文化 | マークアップタグが除去され、空白の連続が単一スペースに畳まれ、空・プレーンな入力はそのまま通ること | Pass |
+| UT-449 | services::feed_service::tests::plain_text_caps_at_the_max | services::feed_service | フィード説明文の上限 | FEED_DESCRIPTION_MAX_CHARS（1000）より長い説明文が文字数でちょうど上限に切り詰められること | Pass |
+| UT-450 | services::feed_service::tests::availability_follows_the_storefront_sold_out_rule | services::feed_service | フィード在庫ステータスの対応付け | 在庫追跡ありで在庫0かつバックオーダー不可の場合は out_of_stock、在庫あり・バックオーダー可・在庫追跡なしは in_stock になること | Pass |
+| UT-451 | services::feed_service::tests::render_item_escapes_every_value | services::feed_service | フィード項目のXMLエスケープ | タイトル・説明文・ブランド内のアンパサンドと山括弧がエスケープされ、価格は `1980 JPY` と描画され、画像がない場合は image_link 自体が省略されること | Pass |
+| UT-452 | services::cart_service::tests::gift_wrapping_fee_follows_the_choice_and_the_settings | services::cart_service | 合計におけるギフト包装料 | 設定した包装料が220円の場合、包装を選ぶと `gift_fee_yen` と総合計に反映され、未選択・空カート・包装料未設定の場合はすべて0円になること | Pass |
+| UT-453 | models::gift::tests::default_gift_is_the_validated_none_choice | models::gift | ValidGift のデフォルト | `ValidGift::default()` が未入力フォームの検証結果（のし `none`／ラベル なし）と等しく、ギフトなしの注文が orders の CHECK を通る行を保存し、`any()` が false になること | Pass |
+| UT-454 | services::recently_viewed_service::tests::push_viewed_puts_the_newest_first | services::recently_viewed_service | チェック履歴の並び順 | 記録した閲覧がセッション履歴の先頭に入り、連続した閲覧が新しい順に積み上がること | Pass |
+| UT-455 | services::recently_viewed_service::tests::push_viewed_revisit_moves_to_the_front_without_duplicating | services::recently_viewed_service | チェック履歴の再訪 | 商品を再訪するとその項目が先頭へ移動し、重複しないこと | Pass |
+| UT-456 | services::recently_viewed_service::tests::push_viewed_caps_the_history_at_the_limit | services::recently_viewed_service | チェック履歴の上限 | 履歴は最大12件のIDを保持し、上限到達後に新しい閲覧が来ると最古の項目が落ちること | Pass |
+| UT-457 | models::shop_settings::theme_tests::default_preset_emits_nothing | models::shop_settings | テーマプリセットのデフォルト不活性 | デフォルトプリセットとデフォルトのノブでは上書きCSSが一切出力されず、ストアフロントがプリセット導入前とバイト単位で同一に描画されること | Pass |
+| UT-458 | models::shop_settings::theme_tests::each_preset_emits_its_scoped_stylesheet | models::shop_settings | テーマプリセットの出力 | bold/minimal/soft の各プリセットが、その特徴となるアクセント変数と `[data-theme-preset]` スコープのルールを出力すること | Pass |
+| UT-459 | models::shop_settings::theme_tests::an_unknown_preset_degrades_to_no_output | models::shop_settings | テーマプリセットの未知キー | 未知の（悪意ある）保存済みプリセットキーは何も出力せず、`theme_preset_css` が None を返し、組み込みの見た目に劣化して出力にはならないこと | Pass |
+| UT-460 | models::shop_settings::theme_tests::knobs_are_emitted_after_the_preset_so_they_win | models::shop_settings | テーマプリセットの優先順位 | プリセット bold にノブのアクセントを設定した場合、出力CSSでノブの `--accent` 宣言がプリセットの後ろに来て、ノブが勝つこと | Pass |
 <!-- INVENTORY:END -->
 
 ## 実施記録

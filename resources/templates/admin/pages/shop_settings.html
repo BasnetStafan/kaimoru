@@ -154,6 +154,17 @@ https://example.co.jp">{{ values.mail_signature }}</textarea>
         <span class="field-error">{{ message }}</span>
         {% endif %}
     </label>
+    <label class="admin-checkbox">
+        <input type="checkbox" name="gift_enabled" value="on"{% if shipping_values.gift_enabled %} checked{% endif %}>
+        ギフトオプション（のし・メッセージカード・ギフト包装）を有効にする
+    </label>
+    <label>ギフト包装料（円） <span class="badge-required">必須</span>
+        <input type="text" name="gift_fee_yen" value="{{ shipping_values.gift_fee_yen }}" inputmode="numeric">
+        {% if let Some(message) = gift_fee_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <p class="admin-note">ギフト包装料が0円の間は、チェックアウトに包装の選択肢は表示されません（のし・メッセージカードは無料のまま表示されます）。</p>
     <label>最短お届け日（注文日から何日後） <span class="badge-required">必須</span>
         <input type="text" name="delivery_earliest_offset_days" value="{{ shipping_values.delivery_earliest_offset_days }}" inputmode="numeric">
         {% if let Some(message) = delivery_earliest_error %}
@@ -214,6 +225,51 @@ https://example.co.jp">{{ values.mail_signature }}</textarea>
     </label>
     <div class="admin-form-actions">
         <button type="submit" class="primary-button">ポイント設定を保存する</button>
+    </div>
+</form>
+
+<form method="post" action="/admin/settings/shop/ranks" class="admin-form">
+<input type="hidden" name="form_ticket" value="{{ form_ticket }}">
+    <h2 class="admin-h2">会員ランク設定</h2>
+    <p class="admin-note">累計購入金額（キャンセル済みを除く注文の合計から返金を差し引いた金額）で決まる会員ランクの設定です。しきい値は下のランクより大きくしてください。ランク別の付与率を空欄にすると、そのランクには店舗の付与率が適用されます（ポイントプログラムが無効な間は付与率に影響しません）。変更は次の注文から適用されます。</p>
+    <label>ブロンズのしきい値（円） <span class="badge-required">必須</span>
+        <input type="text" name="rank_bronze_threshold_yen" value="{{ rank_values.rank_bronze_threshold_yen }}" inputmode="numeric">
+        {% if let Some(message) = rank_bronze_threshold_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <label>シルバーのしきい値（円） <span class="badge-required">必須</span>
+        <input type="text" name="rank_silver_threshold_yen" value="{{ rank_values.rank_silver_threshold_yen }}" inputmode="numeric">
+        {% if let Some(message) = rank_silver_threshold_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <label>ゴールドのしきい値（円） <span class="badge-required">必須</span>
+        <input type="text" name="rank_gold_threshold_yen" value="{{ rank_values.rank_gold_threshold_yen }}" inputmode="numeric">
+        {% if let Some(message) = rank_gold_threshold_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <label>ブロンズの付与率（％・空欄で店舗の付与率）
+        <input type="text" name="rank_bronze_earn_percent" value="{{ rank_values.rank_bronze_earn_percent }}" inputmode="numeric">
+        {% if let Some(message) = rank_bronze_percent_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <label>シルバーの付与率（％・空欄で店舗の付与率）
+        <input type="text" name="rank_silver_earn_percent" value="{{ rank_values.rank_silver_earn_percent }}" inputmode="numeric">
+        {% if let Some(message) = rank_silver_percent_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <label>ゴールドの付与率（％・空欄で店舗の付与率）
+        <input type="text" name="rank_gold_earn_percent" value="{{ rank_values.rank_gold_earn_percent }}" inputmode="numeric">
+        {% if let Some(message) = rank_gold_percent_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+    </label>
+    <div class="admin-form-actions">
+        <button type="submit" class="primary-button">会員ランク設定を保存する</button>
     </div>
 </form>
 {% endblock %}

@@ -66,6 +66,11 @@ pub struct NewOrder {
     /// The gift message-card text, when given (encrypted at
     /// insert like the order's other personal fields).
     pub gift_message: Option<String>,
+    /// Whether the buyer chose gift wrapping.
+    pub gift_wrapping: bool,
+    /// The gift wrapping fee charged, snapshotted from
+    /// the settings at placement (0 when not chosen).
+    pub gift_fee_yen: i64,
     /// Points the member spends on this order (1 pt = ¥1).
     pub points_used_yen: i64,
 }
@@ -80,9 +85,10 @@ where
          prefecture, city, address_line, building, phone, subtotal_yen, discount_yen, \
          shipping_yen, shipping_discount_yen, cod_fee_yen, total_yen, coupon_code, \
          delivery_date, delivery_slot, delivery_slot_label, placed_via, noshi_code, \
-         noshi_label, noshi_name, gift_message, points_used_yen) \
+         noshi_label, noshi_name, gift_message, gift_wrapping, gift_fee_yen, \
+         points_used_yen) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-         $17, $18, $19, $20, $21, $22, $23, $24, $25, $26) \
+         $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28) \
          RETURNING id",
     )
     .bind(order.user_id)
@@ -110,6 +116,8 @@ where
     .bind(&order.noshi_label)
     .bind(encrypt_field_opt(order.noshi_name.as_deref()))
     .bind(encrypt_field_opt(order.gift_message.as_deref()))
+    .bind(order.gift_wrapping)
+    .bind(order.gift_fee_yen)
     .bind(order.points_used_yen)
     .fetch_one(executor)
     .await
@@ -333,7 +341,7 @@ pub(crate) const ORDER_COLUMNS: &str = "id, user_id, email, family_name, given_n
     shipping_yen, shipping_discount_yen, cod_fee_yen, total_yen, coupon_code, status, created_at, \
     delivery_date, delivery_slot, delivery_slot_label, carrier, tracking_number, \
     shipped_mail_sent_at, placed_via, noshi_code, noshi_label, noshi_name, gift_message, \
-    points_used_yen, points_earned";
+    gift_wrapping, gift_fee_yen, points_used_yen, points_earned";
 
 /// Locks one order row inside the caller's transaction and
 /// returns it. Payment status application and the admin
@@ -514,6 +522,8 @@ struct OrderPageRow {
     noshi_label: String,
     noshi_name: Option<String>,
     gift_message: Option<String>,
+    gift_wrapping: bool,
+    gift_fee_yen: i64,
     total_count: i64,
     /// The first line's snapshotted product name.
     first_product_name: String,
@@ -557,6 +567,8 @@ impl From<OrderPageRow> for Order {
             noshi_label: row.noshi_label,
             noshi_name: row.noshi_name,
             gift_message: row.gift_message,
+            gift_wrapping: row.gift_wrapping,
+            gift_fee_yen: row.gift_fee_yen,
         };
         decrypt_order(&mut order);
         order

@@ -25,6 +25,9 @@ pub struct HomeView {
     pub categories_more: bool,
     /// Products for the new arrivals section.
     pub new_products: Vec<ProductCard>,
+    /// The visitor's recently-viewed products for the
+    /// チェック履歴 rail.
+    pub recently_viewed: Vec<ProductCard>,
     /// Products for the ranking section, in rank order.
     pub ranking_products: Vec<ProductCard>,
     /// Products for the event pickup row.

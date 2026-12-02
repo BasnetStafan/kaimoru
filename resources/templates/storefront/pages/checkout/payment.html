@@ -89,6 +89,9 @@
                             <div><dt>送料割引</dt><dd>−{{ formatted_shipping_discount() }}</dd></div>
                         {% endif %}
                         <div data-cod-fee-row{% if flow.payment_method.is_hosted() %} style="display:none"{% endif %}><dt>代引き手数料</dt><dd>{{ cod_fee_amount }}</dd></div>
+                        {% if totals.gift_fee_yen > 0 %}
+                        <div><dt>ギフト包装料</dt><dd>{{ formatted_gift_fee() }}</dd></div>
+                        {% endif %}
                         <div class="totals-grand"><dt>合計</dt><dd data-grand-total data-total-cod="{{ grand_total_cod }}" data-total-online="{{ grand_total_online }}">{{ formatted_total() }}</dd></div>
                     </dl>
                     <div class="form-actions vertical">

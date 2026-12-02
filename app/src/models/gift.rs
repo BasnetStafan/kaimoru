@@ -1,9 +1,9 @@
 //! Gift option types and rules: the noshi catalogue, the
 //! length caps of the two free-text fields, validation of a
 //! posted gift choice, and the display/mail formatters every
-//! surface shares. Gift options are free in V1 — no fee is
-//! computed here, because paid wrapping is a business
-//! decision, not a default.
+//! surface shares. The noshi and message stay free; the
+//! wrapping fee (MERCHANT_FEATURES_SPEC section 7) is
+//! computed by the totals path, never here.
 
 /// One noshi kind of the catalogue: a stable code (what the
 /// order stores) and its Japanese label (snapshotted onto
@@ -60,7 +60,7 @@ pub fn noshi_kind(code: &str) -> Option<&'static NoshiKind> {
 }
 
 /// A validated gift choice, ready to store.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidGift {
     /// The noshi code (`none` when no noshi).
     pub noshi_code: &'static str,
@@ -70,13 +70,34 @@ pub struct ValidGift {
     pub noshi_name: Option<String>,
     /// The message-card text, when given.
     pub gift_message: Option<String>,
+    /// Whether the buyer chose gift wrapping (the paid
+    /// option). Set by placement from the carried choice
+    /// and the settings, never by the form validation
+    /// here: the fee itself is computed by the totals
+    /// path, not in this module.
+    pub wrapping: bool,
+}
+
+impl Default for ValidGift {
+    /// The no-gift choice: exactly what validating an
+    /// untouched form produces (the `none` catalogue
+    /// entry), so a defaulted gift stores identically.
+    fn default() -> Self {
+        Self {
+            noshi_code: "none",
+            noshi_label: "なし",
+            noshi_name: None,
+            gift_message: None,
+            wrapping: false,
+        }
+    }
 }
 
 impl ValidGift {
     /// Whether the shopper chose anything at all (a noshi,
-    /// or a message card).
+    /// a message card, or wrapping).
     pub fn any(&self) -> bool {
-        self.noshi_code != "none" || self.gift_message.is_some()
+        self.noshi_code != "none" || self.gift_message.is_some() || self.wrapping
     }
 }
 
@@ -172,6 +193,7 @@ pub fn validate_gift_options(
         noshi_label: kind.label,
         noshi_name,
         gift_message,
+        wrapping: false,
     })
 }
 
@@ -244,6 +266,19 @@ pub fn gift_mail_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_gift_is_the_validated_none_choice() {
+        // The placement path stores ValidGift::default()
+        // while the gift switch is off; it must be byte-
+        // identical to validating an untouched form, or
+        // the orders noshi CHECK refuses the insert.
+        assert_eq!(
+            ValidGift::default(),
+            validate_gift_options("none", "", "").unwrap()
+        );
+        assert!(!ValidGift::default().any());
+    }
 
     #[test]
     fn gift_validation_accepts_each_shape() {

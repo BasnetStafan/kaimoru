@@ -379,6 +379,19 @@ pub async fn sitemap_products(
     .await
 }
 
+/// Every public product with the full row, for the
+/// Google product feed (MERCHANT_FEATURES_SPEC section
+/// 6): the feed carries the description, brand and stock
+/// state the sitemap's id list does not. One query over
+/// the catalogue, ordered by id for a stable document.
+pub async fn feed_products(pool: &PgPool) -> Result<Vec<Product>, sqlx::Error> {
+    sqlx::query_as::<_, Product>(&format!(
+        "SELECT {PRODUCT_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products WHERE status = 'public' AND {WINDOW} ORDER BY id ASC"
+    ))
+    .fetch_all(pool)
+    .await
+}
+
 /// Counts the event pickup section's products.
 pub async fn count_event(pool: &PgPool) -> Result<i64, sqlx::Error> {
     count_where(pool, "is_event").await
@@ -526,6 +539,34 @@ pub async fn find_by_ids(pool: &PgPool, ids: &[i64]) -> Result<Vec<Product>, sql
     .bind(ids)
     .fetch_all(pool)
     .await
+}
+
+/// Products bought together with the given product
+/// (MERCHANT_FEATURES_SPEC section 5): co-occurrence in
+/// the items of non-cancelled orders, ranked by the
+/// number of DISTINCT shared orders, the product itself
+/// excluded, public products only. One aggregate query;
+/// the card column list, like every card source.
+pub async fn find_also_bought(
+    pool: &PgPool,
+    product_id: i64,
+    limit: i64,
+) -> Result<Vec<Product>, sqlx::Error> {
+    let rows = sqlx::query_as::<_, CardRow>(&format!(
+        "SELECT {CARD_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products \
+         JOIN (SELECT oi2.product_id AS pid, COUNT(DISTINCT oi2.order_id) AS shared_orders \
+               FROM order_items oi1 \
+               JOIN order_items oi2 ON oi2.order_id = oi1.order_id AND oi2.product_id <> oi1.product_id \
+               JOIN orders o ON o.id = oi1.order_id AND o.status <> 'cancelled' \
+               WHERE oi1.product_id = $1 GROUP BY oi2.product_id) ab ON ab.pid = products.id \
+         WHERE status = 'public' AND {WINDOW} \
+         ORDER BY ab.shared_orders DESC, products.id ASC LIMIT $2"
+    ))
+    .bind(product_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(Product::from).collect())
 }
 
 /// One product by its URL slug, for the detail page's

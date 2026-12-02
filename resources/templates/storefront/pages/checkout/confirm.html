@@ -84,6 +84,7 @@
                             <div><dt>送料割引</dt><dd>−{{ formatted_shipping_discount() }}</dd></div>
                         {% endif %}
                         {% if totals.cod_fee_yen > 0 %}<div><dt>代引き手数料</dt><dd>{{ formatted_cod_fee() }}</dd></div>{% endif %}
+                        {% if totals.gift_fee_yen > 0 %}<div><dt>ギフト包装料</dt><dd>{{ formatted_gift_fee() }}</dd></div>{% endif %}
                         <div class="totals-grand"><dt>合計</dt><dd>{{ formatted_total() }}</dd></div>
                         {% if points_used_yen > 0 %}
                         <div><dt>ポイント利用</dt><dd>−{{ points_used_yen }} ポイント</dd></div>

@@ -135,8 +135,14 @@
         </ul>
     </section>
 {% endif %}{% endfor %}
-    <section class="recently-viewed" data-recently-viewed hidden>
+    {% if !recently_viewed.is_empty() %}
+    <section class="recently-viewed">
         <h2>最近見た商品</h2>
-        <div class="recently-viewed-row" data-recently-viewed-row></div>
+        <div class="product-grid">
+            {% for card in recently_viewed %}
+                {% include "storefront/parts/product_card.html" %}
+            {% endfor %}
+        </div>
     </section>
+    {% endif %}
 {% endblock %}

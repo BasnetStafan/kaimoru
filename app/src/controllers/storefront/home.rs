@@ -205,11 +205,25 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
         .take(product_service::category_nav_count().max(0) as usize)
         .collect();
 
+    // The チェック履歴 rail: this visitor's session history
+    // resolved to cards (the former localStorage strip,
+    // now server-resolved so stale entries drop off).
+    let viewer_id = crate::session::current_user(&pool, &session)
+        .await
+        .map(|user| user.id);
+    let recently_viewed = super::product_cards(
+        &pool,
+        viewer_id,
+        crate::services::recently_viewed_service::rail_products(&pool, &session, None).await,
+    )
+    .await;
+
     let view = HomeView {
         header,
         categories,
         categories_more,
         new_products,
+        recently_viewed,
         ranking_products,
         event_products,
         featured_products,

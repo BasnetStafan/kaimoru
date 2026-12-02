@@ -130,12 +130,35 @@ async fn mypage(
     } else {
         None
     };
+    // The rank block (MERCHANT_FEATURES_SPEC section 4):
+    // shown whenever the read succeeds, independent of the
+    // points programme — a rank is a status. A failed read
+    // hides the block, never the page.
+    let rank = {
+        let settings = crate::services::shop_settings_service::load(&pool).await;
+        match crate::services::member_rank_service::status(
+            &pool,
+            user.id,
+            &settings.rank_settings(),
+        )
+        .await
+        {
+            Ok(status) => Some(crate::views::storefront::mypage::RankBlock::from_status(
+                &status,
+            )),
+            Err(e) => {
+                tracing::error!(user_id = user.id, "rank status failed: {e}");
+                None
+            }
+        }
+    };
     render(MypageView {
         header: header_for(&pool, &session, false).await,
         user,
         recent_orders,
         unused_coupons,
         points_balance,
+        rank,
     })
 }
 

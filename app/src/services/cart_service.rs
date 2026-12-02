@@ -381,7 +381,11 @@ pub struct CartTotals {
     pub shipping_discount_yen: i64,
     /// Cash-on-delivery fee (0 for an empty cart).
     pub cod_fee_yen: i64,
-    /// Grand total: subtotal - discount + shipping + COD fee.
+    /// Gift wrapping fee (0 unless the buyer chose
+    /// wrapping and a fee is configured).
+    pub gift_fee_yen: i64,
+    /// Grand total: subtotal - discount + shipping + COD
+    /// fee + gift wrapping fee.
     pub total_yen: i64,
     /// How much more subtotal would make shipping free (0 when
     /// already free).
@@ -421,12 +425,15 @@ pub fn shipping_fee_for(lines: &[CartLine], fees: FeeSettings) -> i64 {
 /// page, both checkout steps and order placement all call it,
 /// so a total can never be priced two ways. The COD fee exists
 /// only for cash on delivery — a KOMOJU total never contains it
-/// (the payment spec's totals matrix, TC-11).
+/// (the payment spec's totals matrix, TC-11). The gift wrapping
+/// fee exists only when the buyer chose wrapping; surfaces
+/// with no gift step (cart, agent drafts) pass `false`.
 pub fn totals(
     lines: &[CartLine],
     discount_yen: i64,
     shipping_discount_yen: i64,
     method: Option<PaymentMethod>,
+    gift_wrapping: bool,
     tax: crate::services::tax_service::TaxParams,
     fees: FeeSettings,
 ) -> CartTotals {
@@ -452,7 +459,24 @@ pub fn totals(
     } else {
         0
     };
-    let tax_breakdown = tax_breakdown(&purchasable, subtotal, discount, shipping_net, cod, tax);
+    // The gift wrapping fee mirrors the COD fee's shape:
+    // the amount comes from the settings (already gated
+    // by the gift switch), the choice is the buyer's, and
+    // an empty cart is never charged.
+    let gift = if gift_wrapping && subtotal > 0 {
+        fees.gift_fee_yen
+    } else {
+        0
+    };
+    let tax_breakdown = tax_breakdown(
+        &purchasable,
+        subtotal,
+        discount,
+        shipping_net,
+        cod,
+        gift,
+        tax,
+    );
     let tax_total_yen = tax_breakdown.iter().map(|b| b.tax_yen).sum();
     CartTotals {
         subtotal_yen: subtotal,
@@ -460,7 +484,8 @@ pub fn totals(
         shipping_yen: shipping_net,
         shipping_discount_yen: shipping_discount,
         cod_fee_yen: cod,
-        total_yen: subtotal - discount + shipping_net + cod,
+        gift_fee_yen: gift,
+        total_yen: subtotal - discount + shipping_net + cod + gift,
         free_shipping_remaining_yen: remaining,
         tax_breakdown,
         tax_total_yen,
@@ -483,6 +508,7 @@ fn tax_breakdown(
     discount: i64,
     shipping: i64,
     cod: i64,
+    gift: i64,
     tax: crate::services::tax_service::TaxParams,
 ) -> Vec<crate::models::tax::TaxBreakdown> {
     use crate::models::tax::TaxBreakdown;
@@ -524,7 +550,7 @@ fn tax_breakdown(
             b.taxable_base_yen -= s;
         }
     }
-    let fees = shipping + cod;
+    let fees = shipping + cod + gift;
     if fees > 0 {
         match classes.iter_mut().find(|b| b.tax_class_code == "standard") {
             Some(b) => b.taxable_base_yen += fees,
@@ -647,12 +673,33 @@ mod tests {
     }
 
     #[test]
+    fn gift_wrapping_fee_follows_the_choice_and_the_settings() {
+        let mut gift_fees = fees();
+        gift_fees.gift_fee_yen = 220;
+        // Chosen: the settings fee lands in its own row and
+        // in the total.
+        let t = totals(&[line(2_980, 1, 10)], 0, 0, None, true, tax(), gift_fees);
+        assert_eq!(t.gift_fee_yen, 220);
+        assert_eq!(t.total_yen, t.subtotal_yen + t.shipping_yen + 220);
+        // Not chosen: no fee, whatever the settings say.
+        let t = totals(&[line(2_980, 1, 10)], 0, 0, None, false, tax(), gift_fees);
+        assert_eq!(t.gift_fee_yen, 0);
+        // An empty cart is never charged.
+        let t = totals(&[], 0, 0, None, true, tax(), gift_fees);
+        assert_eq!(t.gift_fee_yen, 0);
+        // No fee configured: the choice alone charges nothing.
+        let t = totals(&[line(2_980, 1, 10)], 0, 0, None, true, tax(), fees());
+        assert_eq!(t.gift_fee_yen, 0);
+    }
+
+    #[test]
     fn physical_below_threshold_pays_shipping_and_cod() {
         let t = totals(
             &[line(2_980, 1, 10)],
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -670,6 +717,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -689,6 +737,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -702,6 +751,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -715,6 +765,7 @@ mod tests {
             9_999,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -732,10 +783,26 @@ mod tests {
             PaymentMethod::Konbini,
             PaymentMethod::PayPay,
         ] {
-            let t = totals(&[line(2_980, 1, 10)], 0, 0, Some(method), tax(), fees());
+            let t = totals(
+                &[line(2_980, 1, 10)],
+                0,
+                0,
+                Some(method),
+                false,
+                tax(),
+                fees(),
+            );
             assert_eq!(t.cod_fee_yen, 0);
             assert_eq!(t.total_yen, 2_980 + 550);
-            let t = totals(&[line(2_500, 2, 10)], 500, 0, Some(method), tax(), fees());
+            let t = totals(
+                &[line(2_500, 2, 10)],
+                500,
+                0,
+                Some(method),
+                false,
+                tax(),
+                fees(),
+            );
             assert_eq!(t.cod_fee_yen, 0);
             assert_eq!(t.discount_yen, 500);
             assert_eq!(t.total_yen, 5_000 - 500);
@@ -746,6 +813,7 @@ mod tests {
             500,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -757,7 +825,7 @@ mod tests {
         // Before the payment step no method has been chosen:
         // cart and delivery totals must not pre-charge the
         // cash-on-delivery fee for an unmade choice.
-        let t = totals(&[line(2_980, 1, 10)], 0, 0, None, tax(), fees());
+        let t = totals(&[line(2_980, 1, 10)], 0, 0, None, false, tax(), fees());
         assert_eq!(t.cod_fee_yen, 0);
         assert_eq!(t.total_yen, 2_980 + 550);
     }
@@ -773,6 +841,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -801,6 +870,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::Cod),
+            false,
             tax(),
             fees(),
         );
@@ -819,14 +889,14 @@ mod tests {
     fn all_free_shipping_lines_pay_no_shipping() {
         let mut l = line(1_000, 1, 5);
         l.free_shipping = true;
-        let t = totals(&[l], 0, 0, Some(PaymentMethod::Cod), tax(), fees());
+        let t = totals(&[l], 0, 0, Some(PaymentMethod::Cod), false, tax(), fees());
         assert_eq!(t.shipping_yen, 0);
         assert_eq!(t.free_shipping_remaining_yen, 0);
     }
 
     #[test]
     fn empty_cart_is_all_zero() {
-        let t = totals(&[], 0, 0, Some(PaymentMethod::Cod), tax(), fees());
+        let t = totals(&[], 0, 0, Some(PaymentMethod::Cod), false, tax(), fees());
         assert_eq!(t.total_yen, 0);
         assert_eq!(t.cod_fee_yen, 0);
     }
@@ -842,6 +912,7 @@ mod tests {
             0,
             0,
             Some(PaymentMethod::CreditCard),
+            false,
             tax(),
             fees(),
         );

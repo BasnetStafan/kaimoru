@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-theme-preset="{{ header.shop.theme_preset_key() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -100,7 +100,6 @@
     <script src="/static/js/htmx.min.js?v={{ header.asset_fingerprint }}"></script>
     <script src="/static/js/app.js?v={{ header.asset_fingerprint }}"></script>
     <script src="/static/js/breadcrumbs.js?v={{ header.asset_fingerprint }}"></script>
-    <script src="/static/js/recently-viewed.js?v={{ header.asset_fingerprint }}"></script>
     <script src="/static/js/postal-autofill.js?v={{ header.asset_fingerprint }}"></script>
 </body>
 </html>

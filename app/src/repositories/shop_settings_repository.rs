@@ -14,8 +14,11 @@ const COLUMNS: &str = "shop_name, tagline, shop_description, contact_email, \
     delivery_latest_offset_days, disabled_delivery_slots, disabled_carriers, \
     invoice_registration_number, maintenance_mode, maintenance_message, \
     points_enabled, points_earn_percent, points_expiry_days, \
-    theme_accent, theme_font, theme_button_radius, theme_content_width, \
-    homepage_page_id";
+    theme_accent, theme_font, theme_button_radius, theme_content_width, theme_preset, \
+    homepage_page_id, rank_bronze_threshold_yen, rank_silver_threshold_yen, \
+    rank_gold_threshold_yen, rank_bronze_earn_percent, \
+    rank_silver_earn_percent, rank_gold_earn_percent, gift_enabled, \
+    gift_fee_yen";
 
 /// Returns the shop settings row, or `None` when it is missing
 /// (callers fall back to [`ShopSettings::fallback`]).
@@ -78,7 +81,14 @@ pub async fn update(
                 theme_accent = $25, theme_font = $26, \
                 theme_button_radius = $27, theme_content_width = $28, \
                 homepage_page_id = $29, \
-                updated_at = now(), updated_by = $30 \
+                rank_bronze_threshold_yen = $30, \
+                rank_silver_threshold_yen = $31, \
+                rank_gold_threshold_yen = $32, \
+                rank_bronze_earn_percent = $33, \
+                rank_silver_earn_percent = $34, \
+                rank_gold_earn_percent = $35, \
+                gift_enabled = $36, gift_fee_yen = $37, theme_preset = $38, \
+                updated_at = now(), updated_by = $39 \
          WHERE id = 1",
     )
     .bind(&settings.shop_name)
@@ -110,6 +120,15 @@ pub async fn update(
     .bind(&settings.theme_button_radius)
     .bind(&settings.theme_content_width)
     .bind(settings.homepage_page_id)
+    .bind(settings.rank_bronze_threshold_yen)
+    .bind(settings.rank_silver_threshold_yen)
+    .bind(settings.rank_gold_threshold_yen)
+    .bind(settings.rank_bronze_earn_percent)
+    .bind(settings.rank_silver_earn_percent)
+    .bind(settings.rank_gold_earn_percent)
+    .bind(settings.gift_enabled)
+    .bind(settings.gift_fee_yen)
+    .bind(&settings.theme_preset)
     .bind(admin_id)
     .execute(&mut **tx)
     .await
