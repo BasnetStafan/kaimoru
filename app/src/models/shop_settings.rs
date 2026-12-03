@@ -121,6 +121,11 @@ pub struct ShopSettings {
     /// The gift wrapping fee in yen, charged when the
     /// buyer chooses wrapping; 0 offers no paid wrapping.
     pub gift_fee_yen: i64,
+    /// The DB theme currently live on the storefront
+    /// (internal themes design record §6.5); `None` is the compiled
+    /// default theme. Deleting the theme clears the
+    /// pointer at the database level (ON DELETE SET NULL).
+    pub active_theme_id: Option<i64>,
 }
 
 /// The fee triple the pricing path consumes, lifted out of
@@ -293,6 +298,7 @@ impl ShopSettings {
             rank_gold_earn_percent: None,
             gift_enabled: true,
             gift_fee_yen: 0,
+            active_theme_id: None,
         }
     }
 

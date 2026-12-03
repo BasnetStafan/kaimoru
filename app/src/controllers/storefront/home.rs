@@ -13,7 +13,7 @@ use tower_sessions::Session;
 
 use crate::services::{
     content_page_service, home_content_service, notice_service, product_service,
-    shop_settings_service,
+    shop_settings_service, theme_service,
 };
 use crate::views::storefront::home::{ComposedHomeView, HeroView, HomeBlock, HomeView};
 
@@ -28,6 +28,13 @@ pub fn router() -> Router<PgPool> {
 /// the top page. A database failure returns a plain 500: details
 /// go to the log only, never to the customer.
 async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response {
+    // A live DB theme with a home file overrides the
+    // compiled home wholesale (internal themes design record §2.2);
+    // anything else — no theme, no file, any failure —
+    // falls through to the compiled page below (D2).
+    if let Some(response) = theme_service::serve_home(&pool).await {
+        return response;
+    }
     // The operator's composed homepage (CMS_SPEC §10):
     // when the shop settings name a page, `/` renders
     // that page's blocks in the standard chrome. The

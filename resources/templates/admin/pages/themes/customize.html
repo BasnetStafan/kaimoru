@@ -1,0 +1,109 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テーマをカスタマイズ: {{ theme_name }}{% endblock %}
+
+{% block adminpart %}
+<div class="admin-page-head">
+    <h1 class="admin-h1">テーマをカスタマイズ: {{ theme_name }}</h1>
+    <a class="secondary-button" href="/admin/themes/{{ theme_id }}">コード編集に戻る</a>
+</div>
+
+{% if !has_schema %}
+<p class="admin-note">このテーマには設定スキーマ（settings_schema.json）がありません。カスタマイズできる項目は、テーマのコード側でスキーマを宣言すると、ここに自動で並びます。</p>
+<p><a class="primary-button" href="/admin/themes/{{ theme_id }}?path=settings_schema.json">コードエディタでスキーマを作成</a></p>
+{% else %}
+<p class="admin-note">左の設定を変えると、右のプレビューにすぐ反映されます（下書きとして自動で保持）。店舗に反映するには「設定を公開」を押してください。{% if is_active %}このテーマは<strong>公開中</strong>です。{% endif %}</p>
+{% if unpublished %}
+<p class="admin-badge">未公開の変更があります</p>
+{% endif %}
+
+<div class="theme-editor-layout">
+    <section class="admin-section" aria-label="テーマ設定">
+        <form method="post" action="/admin/themes/{{ theme_id }}/customize" class="admin-form" data-customize-form data-theme-id="{{ theme_id }}" data-unsaved-guard>
+            {% for group in groups %}
+            <fieldset class="admin-form-section">
+                <legend class="admin-form-section-title">{{ group.name }}</legend>
+                {% for field in group.fields %}
+                {% if field.kind == "checkbox" %}
+                <label class="admin-check">
+                    <input type="checkbox" name="{{ field.id }}" value="1"{% if field.checked %} checked{% endif %}> {{ field.label }}
+                </label>
+                {% else if field.kind == "textarea" %}
+                <label>{{ field.label }}
+                    <textarea name="{{ field.id }}" rows="4" maxlength="2000">{{ field.value }}</textarea>
+                </label>
+                {% else if field.kind == "color" %}
+                <label>{{ field.label }}
+                    <span class="theme-accent-row">
+                        <input type="color" name="{{ field.id }}" value="{{ field.value }}" data-color-for="{{ field.id }}">
+                        <input type="text" value="{{ field.value }}" maxlength="7" spellcheck="false" data-color-hex="{{ field.id }}">
+                    </span>
+                </label>
+                {% else if field.kind == "select" %}
+                <label>{{ field.label }}
+                    <select name="{{ field.id }}">
+                        {% for option in field.options %}
+                        <option value="{{ option }}"{% if field.value == *option %} selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% else if field.kind == "image" %}
+                <label>{{ field.label }}
+                    <select name="{{ field.id }}">
+                        <option value="">（なし）</option>
+                        {% for upload in field.uploads %}
+                        <option value="{{ upload }}"{% if field.value == *upload %} selected{% endif %}>{{ upload }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% else if field.kind == "range" %}
+                <label>{{ field.label }}
+                    <span class="theme-accent-row">
+                        <input type="range" name="{{ field.id }}" min="{{ field.min }}" max="{{ field.max }}" step="{{ field.step }}" value="{{ field.value }}" data-range-for="{{ field.id }}">
+                        <output data-range-out="{{ field.id }}">{{ field.value }}</output>
+                    </span>
+                </label>
+                {% else %}
+                <label>{{ field.label }}
+                    <input type="text" name="{{ field.id }}" value="{{ field.value }}" maxlength="200">
+                </label>
+                {% endif %}
+                {% if let Some(message) = field.error %}
+                <span class="field-error">{{ message }}</span>
+                {% endif %}
+                {% endfor %}
+            </fieldset>
+            {% endfor %}
+            <div class="admin-form-actions">
+                <p class="admin-unsaved-note" data-unsaved-note hidden>未保存の変更があります</p>
+                <button type="submit" class="secondary-button">下書きを保存</button>
+            </div>
+        </form>
+        <form method="post" action="/admin/themes/{{ theme_id }}/customize/publish" class="admin-form">
+            <div class="admin-form-actions">
+                <button type="submit" class="primary-button">設定を公開</button>
+            </div>
+            <p class="admin-field-help">公開すると、下書きの値が店舗に反映されます。テーマ自体の公開（ファイルの切り替え）とは別です。</p>
+        </form>
+    </section>
+
+    <section class="admin-section" aria-label="プレビュー">
+        <h2 class="admin-h2">プレビュー</h2>
+        <div class="theme-preview-bar">
+            <button type="button" class="secondary-button" data-preview-slot="home" data-theme-id="{{ theme_id }}">ホーム</button>
+            <button type="button" class="secondary-button" data-preview-slot="search" data-theme-id="{{ theme_id }}">検索</button>
+            <button type="button" class="secondary-button" data-preview-slot="product" data-theme-id="{{ theme_id }}">商品</button>
+            <button type="button" class="secondary-button" data-preview-slot="cart" data-theme-id="{{ theme_id }}">カート</button>
+            <label>商品ID <input type="text" size="6" data-preview-product-id value="5"></label>
+        </div>
+        <div class="theme-preview-bar">
+            <button type="button" class="secondary-button" data-preview-device="desktop" aria-pressed="true">パソコン</button>
+            <button type="button" class="secondary-button" data-preview-device="mobile" aria-pressed="false">スマートフォン</button>
+        </div>
+        <div class="theme-preview-frame-wrap" data-preview-wrap>
+            <iframe class="theme-preview-frame" data-theme-preview src="/admin/themes/{{ theme_id }}/preview/home" title="テーマプレビュー"></iframe>
+        </div>
+    </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -146,6 +146,21 @@ pub fn create_router(
             crate::api::rate_limit::limit_reads,
         ));
 
+    // Theme assets (internal themes design record §5.1) mount like the
+    // other API surfaces: no session stack, the
+    // maintenance gate, API logging. The handler itself
+    // enforces the active-theme-only rule.
+    let theme_assets = controllers::storefront::theme_assets::router()
+        .with_state(pool.clone())
+        .layer(axum::middleware::from_fn_with_state(
+            pool.clone(),
+            crate::middleware::maintenance::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            logging::Surface::Api,
+            logging::request_log,
+        ));
+
     // The theme API's session half shares the member
     // session like the agent cart API (no CSRF layer:
     // JSON only, SameSite=Lax — §7.5), with the per-owner
@@ -285,6 +300,7 @@ pub fn create_router(
         .merge(webhooks)
         .merge(agent_api)
         .merge(agent_cart)
+        .merge(theme_assets)
         .merge(v1_reads)
         .merge(v1_session)
         .merge(postal_api)
@@ -302,13 +318,9 @@ pub fn create_router(
         // the order is already placed (the buyer is left on
         // the confirm screen). KOMOJU and Stripe Checkout are
         // the two hosted rails.
-        .layer(header_layer(
-            "content-security-policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://komoju.com https://checkout.stripe.com; base-uri 'self'; frame-ancestors 'none'",
-        ))
         .layer(header_layer("x-content-type-options", "nosniff"))
         .layer(header_layer("referrer-policy", "same-origin"))
-        .layer(header_layer("x-frame-options", "DENY"));
+        .layer(axum::middleware::from_fn(security_headers));
     // The outermost layer: a panicking
     // handler degrades to the styled error page instead of
     // dropping the visitor's connection. Panics stay loud -
@@ -316,6 +328,61 @@ pub fn create_router(
     router.layer(tower_http::catch_panic::CatchPanicLayer::custom(
         handle_panic,
     ))
+}
+
+/// The storefront CSP, applied to every response: the
+/// value is a constant of the platform (internal themes design record
+/// D6 — themes never change it by a single character).
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://komoju.com https://checkout.stripe.com; base-uri 'self'; frame-ancestors 'none'";
+
+/// The theme preview's scoped variant (§5.5): identical
+/// except `frame-ancestors 'self'`, so the customizer
+/// and the editor can frame the preview — an exception
+/// for an authenticated, owner-only admin surface only,
+/// never for the storefront.
+const CONTENT_SECURITY_POLICY_PREVIEW: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://komoju.com https://checkout.stripe.com; base-uri 'self'; frame-ancestors 'self'";
+
+/// Whether a path is one of the theme preview mounts:
+/// `/admin/themes/{id}/preview…` or
+/// `/admin/themes/{id}/preview-assets…`.
+fn is_theme_preview_path(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/admin/themes/") else {
+        return false;
+    };
+    let mut segments = rest.split('/');
+    let _theme_id = segments.next();
+    matches!(segments.next(), Some("preview") | Some("preview-assets"))
+}
+
+/// Applies the CSP and X-Frame-Options headers after
+/// the handler runs: the two headers are set here, in
+/// one path-aware middleware, instead of the static
+/// layers they replace, because the theme preview
+/// mounts (§5.5) need `frame-ancestors 'self'` and no
+/// X-Frame-Options while every other response keeps
+/// the standard values byte-identically.
+async fn security_headers(
+    req: axum::http::Request<axum::body::Body>,
+    next: axum::middleware::Next,
+) -> Response {
+    let preview = is_theme_preview_path(req.uri().path());
+    let mut response = next.run(req).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        "content-security-policy",
+        axum::http::HeaderValue::from_static(if preview {
+            CONTENT_SECURITY_POLICY_PREVIEW
+        } else {
+            CONTENT_SECURITY_POLICY
+        }),
+    );
+    if !preview {
+        headers.insert(
+            "x-frame-options",
+            axum::http::HeaderValue::from_static("DENY"),
+        );
+    }
+    response
 }
 
 /// Renders the styled 500 page for a panicked handler

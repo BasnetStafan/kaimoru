@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 467 -->
+<!-- MAX_UT_ID: 477 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -914,6 +914,16 @@
 | UT-454 | services::recently_viewed_service::tests::push_viewed_puts_the_newest_first | services::recently_viewed_service | チェック履歴の並び順 | 記録した閲覧がセッション履歴の先頭に入り、連続した閲覧が新しい順に積み上がること | Pass |
 | UT-455 | services::recently_viewed_service::tests::push_viewed_revisit_moves_to_the_front_without_duplicating | services::recently_viewed_service | チェック履歴の再訪 | 商品を再訪するとその項目が先頭へ移動し、重複しないこと | Pass |
 | UT-456 | services::recently_viewed_service::tests::push_viewed_caps_the_history_at_the_limit | services::recently_viewed_service | チェック履歴の上限 | 履歴は最大12件のIDを保持し、上限到達後に新しい閲覧が来ると最古の項目が落ちること | Pass |
+| UT-468 | services::theme_service::tests::bodies_respect_the_caps | services::theme_service | 保存上限（§6.4） | 200,000文字を超えるファイル本文は拒否され、50,000文字を超えるスキーマ本文は拒否されること | Pass |
+| UT-469 | services::theme_service::tests::escaping_neutralises_script_breakout | services::theme_service | スクリプト脱出の無害化（§A.5） | 埋め込みJSONからリテラルの閉じスクリプトタグとアンパサンドがすべて除去され、エスケープ後のテキストも同一の値に復元できること——敵対的なカタログ文字列がデータブロックから脱出できないこと | Pass |
+| UT-476 | services::theme_service::tests::merged_settings_fill_defaults_and_drop_unknowns | services::theme_service | 設定マージ（§9.1） | 保存値がスキーマのデフォルトに重なり、未知のキーは破棄され、フィールド検証に失敗した保存値はデフォルトに劣化すること——ブラウザは常時、完全で有効な設定一式を受け取ること | Pass |
+| UT-470 | services::theme_service::tests::page_bodies_need_the_injection_points | services::theme_service | ページの注入ポイント（§6.4） | </head> または </body> を欠くページ本文は保存時に拒否され、完全なドキュメントは通ること | Pass |
+| UT-471 | services::theme_service::tests::paths_classify_by_the_grammar | services::theme_service | パス文法（§6.4） | 4つのページスロット、小文字名の assets/<name>.css と assets/<name>.js、settings_schema.json がそれぞれの種別に分類されること | Pass |
+| UT-472 | services::theme_service::tests::paths_outside_the_grammar_are_refused | services::theme_service | パス文法の拒否（§6.4） | チェックアウトページ、トラバーサル、先行スラッシュ、大文字名、他の拡張子・他のディレクトリはすべて拒否されること——テーマが予期しないコンテンツタイプで配信されるファイルを作れないこと | Pass |
+| UT-473 | services::theme_service::tests::render_injects_in_the_specified_order | services::theme_service | 注入順序（§5.3／§A.5） | CSSリンクと設定スクリプトが </head> の前に、</body> の前にはデータブロック・SDK・テーマスクリプトの順に入り、それぞれ版付きアセットURLを持つこと | Pass |
+| UT-474 | services::theme_service::tests::render_without_the_page_file_is_none | services::theme_service | スロット別フォールバック（D2） | テーマにページファイルがないスロットのレンダリングは None を返し、呼び出し側がコンパイル済みページを配信すること | Pass |
+| UT-475 | services::theme_service::tests::schema_bodies_must_be_json | services::theme_service | スキーマのJSON妥当性（§6.4） | スキーマファイルの本文はJSONとして解釈できなければならず、平文は拒否されること | Pass |
+| UT-477 | services::theme_service::tests::schema_validation_refuses_bad_defaults | services::theme_service | スキーマ検証（§9.1） | #RRGGBB でない色デフォルト、選択肢外の select デフォルト、ステップ外の range デフォルト、未知のタイプ、重複した id はそれぞれ拒否されること | Pass |
 | UT-457 | models::shop_settings::theme_tests::default_preset_emits_nothing | models::shop_settings | テーマプリセットのデフォルト不活性 | デフォルトプリセットとデフォルトのノブでは上書きCSSが一切出力されず、ストアフロントがプリセット導入前とバイト単位で同一に描画されること | Pass |
 | UT-458 | models::shop_settings::theme_tests::each_preset_emits_its_scoped_stylesheet | models::shop_settings | テーマプリセットの出力 | bold/minimal/soft の各プリセットが、その特徴となるアクセント変数と `[data-theme-preset]` スコープのルールを出力すること | Pass |
 | UT-459 | models::shop_settings::theme_tests::an_unknown_preset_degrades_to_no_output | models::shop_settings | テーマプリセットの未知キー | 未知の（悪意ある）保存済みプリセットキーは何も出力せず、`theme_preset_css` が None を返し、組み込みの見た目に劣化して出力にはならないこと | Pass |

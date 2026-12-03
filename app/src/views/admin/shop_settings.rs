@@ -222,6 +222,18 @@ pub struct HomepageOption {
 /// the settings area, following the shop settings page's
 /// ticket discipline (the same shared scope — any
 /// settings save stales the others' tickets).
+/// One theme in the テーマ hub's live card / library
+/// section (internal themes design record §9.5): the minimum the hub
+/// shows about a DB theme.
+pub struct HubTheme {
+    /// Theme id.
+    pub id: i64,
+    /// Theme name.
+    pub name: String,
+    /// Whether this theme is the live one.
+    pub is_active: bool,
+}
+
 #[derive(Template)]
 #[template(path = "admin/pages/settings/theme.html")]
 pub struct ThemeSettingsView {
@@ -244,6 +256,17 @@ pub struct ThemeSettingsView {
     pub width_error: Option<String>,
     /// Theme preset field error.
     pub preset_error: Option<String>,
+    /// The live DB theme, when one is published: the
+    /// hub's top card (§9.5). `None` under the compiled
+    /// default.
+    pub active_theme: Option<HubTheme>,
+    /// The theme library, for the owner-only section at
+    /// the hub's foot. Empty for non-owners.
+    pub library: Vec<HubTheme>,
+    /// Whether the signed-in admin is an owner: the
+    /// library section renders only for owners (the
+    /// routes themselves are owner-gated regardless).
+    pub is_owner: bool,
 }
 
 impl ThemeSettingsView {
@@ -263,6 +286,9 @@ impl ThemeSettingsView {
             radius_error: None,
             width_error: None,
             preset_error: None,
+            active_theme: None,
+            library: Vec::new(),
+            is_owner: false,
         }
     }
 }

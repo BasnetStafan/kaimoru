@@ -61,6 +61,16 @@ async fn detail(
     Path(raw_id): Path<String>,
     Query(query): Query<ReviewQuery>,
 ) -> Response {
+    // A live DB theme with a product file overrides the
+    // compiled detail page (internal themes design record §2.2) — but
+    // only for a product that resolves publicly; the
+    // theme service returns None for anything else, so
+    // the compiled 404 below stands untouched.
+    if let Some(response) =
+        crate::services::theme_service::serve_product(&pool, &session, &raw_id).await
+    {
+        return response;
+    }
     // The segment is an ID when numeric and a slug otherwise:
     // /products/{id} stays canonical, and a product's slug
     // resolves to the same page.

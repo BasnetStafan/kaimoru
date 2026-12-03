@@ -599,6 +599,44 @@ pub async fn update_ranks(
     }
 }
 
+/// Fills the テーマ hub's DB-theme sections on the
+/// theme settings view (internal themes design record §9.5): the live
+/// theme for the top card, and — owners only — the
+/// library rows for the foot section. A read failure
+/// leaves the sections empty rather than failing the
+/// settings page: the knobs are the page's job, the hub
+/// is an addition to it.
+async fn fill_theme_hub(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    view: &mut ThemeSettingsView,
+) {
+    view.is_owner = admin.is_owner();
+    let settings = crate::services::shop_settings_service::load(pool).await;
+    let active_id = settings.active_theme_id;
+    if let Ok(themes) = crate::repositories::theme_repository::list_themes(pool).await {
+        view.active_theme = active_id.and_then(|id| {
+            themes.iter().find(|t| t.id == id).map(|t| {
+                crate::views::admin::shop_settings::HubTheme {
+                    id: t.id,
+                    name: t.name.clone(),
+                    is_active: true,
+                }
+            })
+        });
+        if admin.is_owner() {
+            view.library = themes
+                .iter()
+                .map(|t| crate::views::admin::shop_settings::HubTheme {
+                    id: t.id,
+                    name: t.name.clone(),
+                    is_active: active_id == Some(t.id),
+                })
+                .collect();
+        }
+    }
+}
+
 /// The theme form body: the four knobs as typed —
 /// validation lives in the service.
 #[derive(Deserialize)]
@@ -644,6 +682,7 @@ pub async fn theme_page(
                 ThemeSettingsInput::from_settings(&settings),
             );
             view.form_ticket = settings_ticket(&pool, &session).await;
+            fill_theme_hub(&pool, &admin, &mut view).await;
             render(view)
         }
         Err(e) => db_error("theme settings", e),

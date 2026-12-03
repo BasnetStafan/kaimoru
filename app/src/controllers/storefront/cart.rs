@@ -57,6 +57,13 @@ pub struct LineForm {
 
 /// GET /cart: the cart page.
 async fn cart_page(session: Session, State(pool): State<PgPool>) -> Response {
+    // A live DB theme with a cart file overrides the
+    // compiled cart page (internal themes design record §2.2). The
+    // themed page reads the cart live through the API —
+    // its contents are never embedded (§A.5).
+    if let Some(response) = crate::services::theme_service::serve_cart(&pool, &session).await {
+        return response;
+    }
     let header = header_for(&pool, &session, false).await;
     // The cart is this page: a failed load is a 500, never an
     // empty-looking cart.

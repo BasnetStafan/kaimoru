@@ -3227,3 +3227,60 @@ textarea[data-code-field] {
 .pb-editor.pb-code-mode .pb-code-active textarea[data-code-field] {
     height: 60vh;
 }
+
+/* DB themes (internal themes design record Phase 3): the library and
+   the file editor. */
+.theme-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.theme-editor-layout > * {
+    min-width: 0;
+}
+@media (max-width: 900px) {
+    .theme-editor-layout {
+        grid-template-columns: 1fr;
+    }
+}
+.theme-file-list {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+.theme-file-list li {
+    padding: 8px 10px;
+    border: 1px solid var(--border, #ddd);
+    border-radius: 6px;
+    margin-bottom: 6px;
+}
+.theme-file-list li.is-open {
+    border-color: var(--accent, #0f766e);
+    background: rgba(15, 118, 110, 0.06);
+}
+.theme-file-list a {
+    display: block;
+    font-family: monospace;
+    word-break: break-all;
+}
+.theme-file-list .admin-muted {
+    font-size: 12px;
+}
+.theme-preview-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+    flex-wrap: wrap;
+}
+.theme-preview-frame-wrap {
+    margin: 0 auto;
+}
+.theme-preview-frame {
+    width: 100%;
+    height: 560px;
+    border: 1px solid var(--border, #ddd);
+    border-radius: 6px;
+    background: #fff;
+}

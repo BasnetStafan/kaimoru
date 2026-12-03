@@ -38,6 +38,7 @@ pub mod return_request;
 pub mod review;
 pub mod shop_settings;
 pub mod tax;
+pub mod theme;
 pub mod user;
 pub mod user_identity;
 pub mod variant;

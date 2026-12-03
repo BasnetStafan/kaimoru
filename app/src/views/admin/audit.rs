@@ -67,7 +67,7 @@ pub struct AuditListView {
 /// writers emit them, and a filter that cannot name them would
 /// hide real rows. The select is built from this list, so it can
 /// never offer a code the writers no longer write.
-pub const ACTION_CODES: [&str; 68] = [
+pub const ACTION_CODES: [&str; 73] = [
     "admin.login",
     "admin.password",
     "admin.profile",
@@ -81,6 +81,11 @@ pub const ACTION_CODES: [&str; 68] = [
     "return.status",
     "segment.create",
     "segment.delete",
+    "theme.activate",
+    "theme.deactivate",
+    "theme.restore",
+    "theme.schema_update",
+    "theme.settings_publish",
     "shop_holiday.create",
     "shop_holiday.delete",
     "tax_rate.create",
@@ -188,6 +193,11 @@ pub fn action_label(action: &str) -> Cow<'static, str> {
         "return.create" => Cow::Borrowed("返品申請を作成"),
         "return.status" => Cow::Borrowed("返品申請の状態を変更"),
         "segment.create" => Cow::Borrowed("セグメントを作成"),
+        "theme.activate" => Cow::Borrowed("テーマを公開"),
+        "theme.deactivate" => Cow::Borrowed("テーマの公開を解除"),
+        "theme.restore" => Cow::Borrowed("テーマを復元"),
+        "theme.schema_update" => Cow::Borrowed("テーマの設定スキーマを更新"),
+        "theme.settings_publish" => Cow::Borrowed("テーマ設定を公開"),
         "segment.delete" => Cow::Borrowed("セグメントを削除"),
         "review.hide" => Cow::Borrowed("レビューを非表示"),
         "review.reply" => Cow::Borrowed("レビューに店舗返信"),
@@ -236,6 +246,7 @@ pub fn target_label(target_type: &str) -> &'static str {
         "content_page" => "コンテンツページ",
         "home_content" => "トップページ設定",
         "menu" => "メニュー設定",
+        "theme" => "テーマ",
         _ => "対象",
     }
 }
@@ -247,6 +258,7 @@ pub fn target_href(target_type: &str, target_id: Option<i64>) -> Option<String> 
     let id = target_id?;
     match target_type {
         "product" => Some(format!("/admin/products/{id}/edit")),
+        "theme" => Some(format!("/admin/themes/{id}")),
         "order" => Some(format!("/admin/orders/{id}")),
         "notice" => Some(format!("/admin/notices/{id}/edit")),
         "category" => Some(format!("/admin/categories/{id}/edit")),

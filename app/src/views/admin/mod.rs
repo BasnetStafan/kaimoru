@@ -35,6 +35,7 @@ pub mod segments;
 pub mod shop_settings;
 pub mod tags;
 pub mod tax;
+pub mod themes;
 pub mod totp;
 
 /// Pagination state shared by every admin list: the current page,

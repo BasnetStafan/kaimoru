@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/css/style.css?v={{ layout.asset_fingerprint }}">
 <link rel="stylesheet" href="/static/css/admin.css?v={{ layout.asset_fingerprint }}">
 <script src="/static/js/admin.js?v={{ layout.asset_fingerprint }}" defer></script>
+{% if layout.theme_admin_js %}<script src="/static/js/theme_admin.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
 </head>
 <body class="admin-body">
 <div class="admin-shell">

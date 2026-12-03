@@ -170,6 +170,11 @@ pub fn validate_settings(
         rank_bronze_earn_percent: current.rank_bronze_earn_percent,
         rank_silver_earn_percent: current.rank_silver_earn_percent,
         rank_gold_earn_percent: current.rank_gold_earn_percent,
+        // The active DB theme pointer rides through as
+        // well: it is written only by the theme
+        // programme's activation path, never by a
+        // settings form.
+        active_theme_id: current.active_theme_id,
         // And the theme section likewise: it has its own
         // form and save, under the theme page.
         theme_accent: current.theme_accent.clone(),

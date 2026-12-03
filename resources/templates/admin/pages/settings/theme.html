@@ -7,6 +7,24 @@
 
 <p class="admin-note">店舗全体の見た目を切り替えます。変更は店舗（お客様向けの画面）にだけ適用され、管理画面の見た目は変わりません。すべて初期値のときは、今までの見た目のままです。</p>
 
+
+<section class="admin-form-section" aria-label="公開中のテーマ">
+    <h2 class="admin-form-section-title">公開中のテーマ</h2>
+    {% if let Some(theme) = active_theme %}
+    <p>現在、DBテーマ「<strong>{{ theme.name }}</strong>」を公開中です。このテーマにファイルのあるページはそのテーマで表示され、ファイルのないページは下の設定（コンパイル済みテーマ）で表示されます。</p>
+    <p>
+        <a class="secondary-button" href="/admin/themes/{{ theme.id }}">テーマを編集</a>
+        <a class="secondary-button" href="/admin/themes/{{ theme.id }}/customize">カスタマイズ</a>
+        <a class="secondary-button" href="/admin/themes">テーマライブラリ</a>
+    </p>
+    {% else %}
+    <p>現在は標準テーマ（コンパイル済み）で表示しています。下の設定がそのまま店舗の見た目です。DBテーマを公開すると、テーマにファイルのあるページから順に置き換わります。</p>
+    {% if is_owner %}
+    <p><a class="secondary-button" href="/admin/themes">テーマライブラリを開く</a></p>
+    {% endif %}
+    {% endif %}
+</section>
+
 <form method="post" action="/admin/settings/theme" class="admin-form" data-unsaved-guard>
 <input type="hidden" name="form_ticket" value="{{ form_ticket }}">
     <section class="admin-form-section">
@@ -92,4 +110,20 @@
         <a class="secondary-button" href="/admin/settings/shop">店舗設定に戻る</a>
     </div>
 </form>
+{% if is_owner %}
+<section class="admin-form-section" aria-label="テーマライブラリ">
+    <h2 class="admin-form-section-title">テーマライブラリ（オーナーのみ）</h2>
+    <p class="admin-field-help">コードで店舗の見た目を作るテーマです。テーマの作成・編集・公開はオーナーだけが行えます。</p>
+    {% if library.is_empty() %}
+    <p class="admin-empty">テーマはまだありません</p>
+    {% else %}
+    <ul>
+        {% for theme in library %}
+        <li><a href="/admin/themes/{{ theme.id }}">{{ theme.name }}</a>{% if theme.is_active %} <span class="admin-badge">公開中</span>{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    <p><a class="secondary-button" href="/admin/themes">ライブラリを開く</a></p>
+</section>
+{% endif %}
 {% endblock %}

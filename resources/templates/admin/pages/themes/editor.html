@@ -1,0 +1,95 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テーマ編集: {{ theme_name }}{% endblock %}
+
+{% block adminpart %}
+<div class="admin-page-head">
+    <h1 class="admin-h1">テーマ編集: {{ theme_name }}</h1>
+    <a class="secondary-button" href="/admin/themes">ライブラリに戻る</a>
+</div>
+
+<p class="admin-note">{% if is_active %}このテーマは<strong>公開中</strong>です。ファイルの保存は店舗に即座に反映されます。{% else %}このテーマは下書きです。保存しても店舗には反映されません（プレビューで確認できます）。{% endif %}保存のたびにテーマ全体の控え（リビジョン）が残り、「履歴」からいつでも戻せます。</p>
+
+<div class="theme-editor-layout">
+    <section class="admin-section theme-editor-files" aria-label="ファイル一覧">
+        <h2 class="admin-h2">ファイル</h2>
+        {% if files.is_empty() %}
+        <p class="admin-empty">ファイルはまだありません。</p>
+        {% else %}
+        <ul class="theme-file-list">
+            {% for file in files %}
+            <li{% if file.is_open %} class="is-open"{% endif %}>
+                <a href="/admin/themes/{{ theme_id }}?path={{ file.path }}">{{ file.path }}</a>
+                <span class="admin-muted">{{ file.kind_label }} ・ {{ file.chars }} 文字 ・ {{ file.updated_label }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <h3 class="admin-h3">ファイルを追加</h3>
+        <form method="post" action="/admin/themes/{{ theme_id }}/files" class="admin-form" data-unsaved-guard>
+            <label>パス <span class="badge-required">必須</span>
+                <input type="text" name="path" placeholder="pages/home.html" spellcheck="false" required>
+                <span class="admin-field-help">pages/(home|search|product|cart).html、assets/名前.css、assets/名前.js、settings_schema.json のいずれかです。</span>
+            </label>
+            {% if let Some(message) = new_path_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+            <label>内容
+                <textarea name="body" rows="6" spellcheck="false"></textarea>
+            </label>
+            <div class="admin-form-actions">
+                <button type="submit" class="secondary-button">ファイルを追加</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="admin-section theme-editor-main" aria-label="ファイル編集">
+        {% if let Some(path) = open_path %}
+        <h2 class="admin-h2">{{ path }}</h2>
+        <form method="post" action="/admin/themes/{{ theme_id }}/files" class="admin-form" data-unsaved-guard>
+            <input type="hidden" name="path" value="{{ path }}">
+            <div class="pb-editor-field"><div class="pb-code-head">
+                <span class="pb-editor-field-label">内容</span>
+                <button type="button" class="secondary-button pb-code-toggle" data-pb-code-toggle aria-pressed="false">コードを広く編集</button></div>
+                <div class="code-field" data-code-wrap>
+                <div class="code-gutter" data-code-gutter aria-hidden="true">1</div>
+                <textarea name="body" data-code-field data-code-max="200000" rows="24" wrap="off" spellcheck="false">{{ open_body }}</textarea></div>
+                <span class="code-count" data-code-count></span></div>
+            {% if let Some(message) = body_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+            {% if let Some(message) = path_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+            <div class="admin-form-actions">
+                <p class="admin-unsaved-note" data-unsaved-note hidden>未保存の変更があります</p>
+                <button type="submit" class="primary-button">保存する</button>
+            </div>
+        </form>
+        <form method="post" action="/admin/themes/{{ theme_id }}/files/delete" class="admin-form" data-confirm="このファイルを削除しますか？（履歴から戻せます）">
+            <input type="hidden" name="path" value="{{ path }}">
+            <button type="submit" class="secondary-button danger">このファイルを削除</button>
+        </form>
+
+        {% if let Some(slot) = preview_slot %}
+        <h3 class="admin-h3">プレビュー</h3>
+        <p class="admin-note">下書きの内容を、実際の店舗データで表示しています。プレビュー内のカート操作は、あなたの管理セッションのカートに対して行われます。</p>
+        <div class="theme-preview-bar">
+            <button type="button" class="secondary-button" data-preview-device="desktop" aria-pressed="true">パソコン</button>
+            <button type="button" class="secondary-button" data-preview-device="mobile" aria-pressed="false">スマートフォン</button>
+            {% if slot == "product" %}
+            <label>商品ID <input type="text" size="6" data-preview-product-id value="5"></label>
+            <button type="button" class="secondary-button" data-preview-apply>表示</button>
+            {% endif %}
+        </div>
+        <div class="theme-preview-frame-wrap" data-preview-wrap>
+            <iframe class="theme-preview-frame" data-theme-preview src="/admin/themes/{{ theme_id }}/preview/{{ slot }}{% if slot == "product" %}?id=5{% endif %}" title="テーマプレビュー"></iframe>
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="admin-empty">左の一覧からファイルを選ぶか、新しいファイルを追加してください。</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

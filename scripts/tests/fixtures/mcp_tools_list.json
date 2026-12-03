@@ -939,9 +939,35 @@
             "$ref": "#/$defs/ApiCategory",
             "description": "The product's category."
           },
+          "discount_percent": {
+            "description": "The product's standing discount percent (the card's\nother `%OFF` badge source); 0 when none.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "has_variants": {
+            "description": "Whether the product has combinations a buyer must\nchoose between; a theme renders a detail link\ninstead of an add button for these.",
+            "type": "boolean"
+          },
           "id": {
             "description": "Product id.",
             "format": "int64",
+            "type": "integer"
+          },
+          "image_url": {
+            "description": "Medium derivative path of the main image (the detail\nview's size), e.g. `/static/images/uploads/…`. Added\nfor the theme API (internal themes design record §4.1): a theme\ncannot render a catalogue without an image. Additive\non every surface that shares this DTO.",
+            "type": "string"
+          },
+          "is_new": {
+            "description": "Whether the product is flagged new (the card's\n`NEW` badge).",
+            "type": "boolean"
+          },
+          "is_preorder": {
+            "description": "Whether the product is a preorder (the card's\n予約受付中 badge).",
+            "type": "boolean"
+          },
+          "low_stock_threshold": {
+            "description": "The low-stock threshold in units: at or below it\nthe card shows 残りわずか.",
+            "format": "int32",
             "type": "integer"
           },
           "name": {
@@ -951,6 +977,14 @@
           "path": {
             "description": "Storefront path of the product page.",
             "type": "string"
+          },
+          "points_earn_per_unit": {
+            "description": "Points one unit earns under the points programme,\ncomputed exactly as the compiled product page\ncomputes it; null while the programme is off or\nthe product earns nothing.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "price_yen": {
             "description": "Current selling price in integer yen, tax included,\nafter any active sale — the price a buyer would pay.",
@@ -965,6 +999,16 @@
             "$ref": "#/$defs/ApiRating",
             "description": "Live reviews aggregate for this product."
           },
+          "regular_price_yen": {
+            "description": "The pre-sale price in integer yen, tax included;\nequal to `price_yen` when no sale is in force. The\nstruck-through figure beside a sale price.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sale_percent_off": {
+            "description": "Whole percent off while a sale is in force\n(the compiled card's `%OFF` badge figure); 0 when\nno sale is in force.",
+            "format": "int32",
+            "type": "integer"
+          },
           "stock": {
             "description": "Stock summed over the product's enabled variants.",
             "format": "int32",
@@ -976,6 +1020,21 @@
               "$ref": "#/$defs/ApiTag"
             },
             "type": "array"
+          },
+          "tax_class_note": {
+            "description": "The card's tax-class note (※軽減税率対象, 非課税,\n不課税…); null for the standard class.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thumb_url": {
+            "description": "Thumbnail derivative path of the main image (the\ncard size); the browser falls back to the original\nwhen no derivative exists.",
+            "type": "string"
+          },
+          "track_stock": {
+            "description": "Whether stock is tracked for this product (the\nstock badge rules key off it).",
+            "type": "boolean"
           },
           "variants": {
             "description": "The product's purchasable combinations. Present on the\ndetail response only — the list stays a summary — so an\nagent chooses a combination from the detail it already\nfetched before adding to a cart.",
@@ -998,7 +1057,19 @@
           "purchasable",
           "rating",
           "category",
-          "tags"
+          "tags",
+          "image_url",
+          "thumb_url",
+          "regular_price_yen",
+          "sale_percent_off",
+          "discount_percent",
+          "is_new",
+          "is_preorder",
+          "track_stock",
+          "low_stock_threshold",
+          "has_variants",
+          "tax_class_note",
+          "points_earn_per_unit"
         ],
         "type": "object"
       }
@@ -1339,9 +1410,35 @@
                 "$ref": "#/$defs/ApiCategory",
                 "description": "The product's category."
               },
+              "discount_percent": {
+                "description": "The product's standing discount percent (the card's\nother `%OFF` badge source); 0 when none.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "has_variants": {
+                "description": "Whether the product has combinations a buyer must\nchoose between; a theme renders a detail link\ninstead of an add button for these.",
+                "type": "boolean"
+              },
               "id": {
                 "description": "Product id.",
                 "format": "int64",
+                "type": "integer"
+              },
+              "image_url": {
+                "description": "Medium derivative path of the main image (the detail\nview's size), e.g. `/static/images/uploads/…`. Added\nfor the theme API (internal themes design record §4.1): a theme\ncannot render a catalogue without an image. Additive\non every surface that shares this DTO.",
+                "type": "string"
+              },
+              "is_new": {
+                "description": "Whether the product is flagged new (the card's\n`NEW` badge).",
+                "type": "boolean"
+              },
+              "is_preorder": {
+                "description": "Whether the product is a preorder (the card's\n予約受付中 badge).",
+                "type": "boolean"
+              },
+              "low_stock_threshold": {
+                "description": "The low-stock threshold in units: at or below it\nthe card shows 残りわずか.",
+                "format": "int32",
                 "type": "integer"
               },
               "name": {
@@ -1351,6 +1448,14 @@
               "path": {
                 "description": "Storefront path of the product page.",
                 "type": "string"
+              },
+              "points_earn_per_unit": {
+                "description": "Points one unit earns under the points programme,\ncomputed exactly as the compiled product page\ncomputes it; null while the programme is off or\nthe product earns nothing.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "price_yen": {
                 "description": "Current selling price in integer yen, tax included,\nafter any active sale — the price a buyer would pay.",
@@ -1365,6 +1470,16 @@
                 "$ref": "#/$defs/ApiRating",
                 "description": "Live reviews aggregate for this product."
               },
+              "regular_price_yen": {
+                "description": "The pre-sale price in integer yen, tax included;\nequal to `price_yen` when no sale is in force. The\nstruck-through figure beside a sale price.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "sale_percent_off": {
+                "description": "Whole percent off while a sale is in force\n(the compiled card's `%OFF` badge figure); 0 when\nno sale is in force.",
+                "format": "int32",
+                "type": "integer"
+              },
               "stock": {
                 "description": "Stock summed over the product's enabled variants.",
                 "format": "int32",
@@ -1376,6 +1491,21 @@
                   "$ref": "#/$defs/ApiTag"
                 },
                 "type": "array"
+              },
+              "tax_class_note": {
+                "description": "The card's tax-class note (※軽減税率対象, 非課税,\n不課税…); null for the standard class.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "thumb_url": {
+                "description": "Thumbnail derivative path of the main image (the\ncard size); the browser falls back to the original\nwhen no derivative exists.",
+                "type": "string"
+              },
+              "track_stock": {
+                "description": "Whether stock is tracked for this product (the\nstock badge rules key off it).",
+                "type": "boolean"
               },
               "variants": {
                 "description": "The product's purchasable combinations. Present on the\ndetail response only — the list stays a summary — so an\nagent chooses a combination from the detail it already\nfetched before adding to a cart.",
@@ -1398,7 +1528,19 @@
               "purchasable",
               "rating",
               "category",
-              "tags"
+              "tags",
+              "image_url",
+              "thumb_url",
+              "regular_price_yen",
+              "sale_percent_off",
+              "discount_percent",
+              "is_new",
+              "is_preorder",
+              "track_stock",
+              "low_stock_threshold",
+              "has_variants",
+              "tax_class_note",
+              "points_earn_per_unit"
             ],
             "type": "object"
           },

@@ -45,6 +45,7 @@ pub mod shop_settings_repository;
 pub mod stock_ledger_repository;
 pub mod tag_repository;
 pub mod tax_repository;
+pub mod theme_repository;
 pub mod totp_repository;
 pub mod user_identity_repository;
 pub mod user_repository;

@@ -39,6 +39,7 @@ pub mod segments;
 pub mod shop_settings;
 pub mod tags;
 pub mod tax;
+pub mod themes;
 pub mod totp;
 
 use askama::Template;
@@ -77,6 +78,7 @@ pub fn router() -> Router<PgPool> {
         .merge(categories::router())
         .merge(content_pages::router())
         .merge(page_templates::router())
+        .merge(themes::router())
         .merge(posts::router())
         .merge(post_categories::router())
         .merge(home_content::router())
@@ -157,6 +159,11 @@ pub struct AdminLayout {
     /// Whether the signed-in admin is an owner: the account
     /// management entry renders only for owners.
     pub is_owner: bool,
+    /// Whether this page loads the theme admin script
+    /// (`js/theme_admin.js`): set only by the theme
+    /// admin pages, so the script ships nowhere else
+    /// (the blocks.css conditional-loading pattern).
+    pub theme_admin_js: bool,
 }
 
 /// Builds the layout state for one admin page, taking the flash
@@ -178,6 +185,7 @@ pub async fn layout_for(pool: &PgPool, admin: &AdminIdentity, session: &Session)
         can_store: admin.allows(AREA_STORE),
         can_settings: admin.allows(AREA_SETTINGS),
         is_owner: admin.is_owner(),
+        theme_admin_js: false,
     }
 }
 

@@ -17,7 +17,7 @@ use tower_sessions::Session;
 
 use super::{header_for, render};
 use crate::config::CONFIG;
-use crate::services::{product_service, search_service};
+use crate::services::{product_service, search_service, theme_service};
 use crate::views::storefront::search::{SearchView, SuggestView};
 
 /// Routes owned by the search controller.
@@ -47,6 +47,29 @@ async fn search_page(
     State(pool): State<PgPool>,
     Query(params): Query<SearchQuery>,
 ) -> Response {
+    // A live DB theme with a search file overrides the
+    // compiled results page (internal themes design record §2.2); the
+    // embedded data answers the request's actual search.
+    if let Some(response) = theme_service::serve_search(
+        &pool,
+        &theme_service::SearchEmbedParams {
+            q: params.q.clone(),
+            category: params.category.clone(),
+            min_price_yen: params.min_price.clone(),
+            max_price_yen: params.max_price.clone(),
+            sort: params.sort.clone(),
+            in_stock: params.in_stock.as_deref() == Some("1"),
+            page: params
+                .page
+                .as_deref()
+                .and_then(|v| v.trim().parse::<i64>().ok())
+                .unwrap_or(1),
+        },
+    )
+    .await
+    {
+        return response;
+    }
     let query_text = params.q.clone().unwrap_or_default();
     let patterns = search_service::normalize_patterns(&query_text);
     let category = params

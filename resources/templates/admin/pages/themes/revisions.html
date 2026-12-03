@@ -1,0 +1,36 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テーマ履歴: {{ theme_name }}{% endblock %}
+
+{% block adminpart %}
+<div class="admin-page-head">
+    <h1 class="admin-h1">テーマ履歴: {{ theme_name }}</h1>
+    <a class="secondary-button" href="/admin/themes/{{ theme_id }}">編集に戻る</a>
+</div>
+
+<p class="admin-note">保存のたびに記録される、テーマ全体の控えです。復元すると、その時点のファイル一式・設定スキーマ・カスタマイズの下書き値に戻ります。復元自体も控えに残るので、復元を取り消すこともできます。新しいものから最大50件を保持します。</p>
+
+{% if revisions.is_empty() %}
+<p class="admin-empty">履歴はまだありません。ファイルを保存すると、ここに控えが残ります。</p>
+{% else %}
+<div class="admin-table-scroll"><table class="admin-table">
+    <thead>
+        <tr><th>日時</th><th>変更内容</th><th>ファイル数</th><th></th></tr>
+    </thead>
+    <tbody>
+        {% for revision in revisions %}
+        <tr>
+            <td>{{ revision.created_label }}</td>
+            <td>{{ revision.note }}</td>
+            <td>{{ revision.file_count }}</td>
+            <td>
+                <form method="post" action="/admin/themes/{{ theme_id }}/revisions/{{ revision.id }}/restore" class="admin-inline-form" data-confirm="この時点の内容に復元しますか？現在の内容も控えに残ります。">
+                    <button type="submit" class="secondary-button">この内容に復元</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

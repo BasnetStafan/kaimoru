@@ -18,7 +18,7 @@ const COLUMNS: &str = "shop_name, tagline, shop_description, contact_email, \
     homepage_page_id, rank_bronze_threshold_yen, rank_silver_threshold_yen, \
     rank_gold_threshold_yen, rank_bronze_earn_percent, \
     rank_silver_earn_percent, rank_gold_earn_percent, gift_enabled, \
-    gift_fee_yen";
+    gift_fee_yen, active_theme_id";
 
 /// Returns the shop settings row, or `None` when it is missing
 /// (callers fall back to [`ShopSettings::fallback`]).
@@ -133,5 +133,33 @@ pub async fn update(
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("update shop settings", e))?;
+    Ok(())
+}
+
+/// Sets the storefront's active DB theme pointer
+/// (internal themes design record §6.5): the one write to this row the
+/// theme programme owns. `None` returns the shop to the
+/// compiled default theme.
+pub async fn set_active_theme_id(pool: &PgPool, theme_id: Option<i64>) -> Result<(), AppError> {
+    sqlx::query("UPDATE shop_settings SET active_theme_id = $1 WHERE id = 1")
+        .bind(theme_id)
+        .execute(pool)
+        .await
+        .map_err(|e| AppError::db("set active theme", e))?;
+    Ok(())
+}
+
+/// The transaction form of [`set_active_theme_id`]: the
+/// theme service's activation writes the pointer and
+/// its audit row in one transaction (§7.6).
+pub async fn set_active_theme_id_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    theme_id: Option<i64>,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE shop_settings SET active_theme_id = $1 WHERE id = 1")
+        .bind(theme_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| AppError::db("set active theme (tx)", e))?;
     Ok(())
 }

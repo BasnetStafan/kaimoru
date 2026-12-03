@@ -1,0 +1,105 @@
+{% extends "admin/layouts/admin.html" %}
+
+{% block title %}テーマライブラリ{% endblock %}
+
+{% block adminpart %}
+<div class="admin-page-head">
+    <h1 class="admin-h1">テーマライブラリ</h1>
+    <a class="secondary-button" href="/admin/settings/theme">テーマ設定に戻る</a>
+</div>
+
+<p class="admin-note">店舗の見た目をコードで作るテーマの一覧です。テーマは「公開する」まで店舗に反映されません。公開中のテーマを切り替えると、店舗はそのテーマのページファイルで表示され、ファイルのないページは今までの見た目（コンパイル済みテーマ）で表示されます。</p>
+
+<section class="admin-section" aria-label="テーマ一覧">
+    {% if themes.is_empty() %}
+    <p class="admin-empty">テーマはまだありません。下のフォームから作成してください。</p>
+    {% else %}
+    <div class="admin-table-scroll"><table class="admin-table">
+        <thead>
+            <tr><th>テーマ名</th><th>状態</th><th>ファイル数</th><th>最終更新</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for theme in themes %}
+            <tr>
+                <td><a href="/admin/themes/{{ theme.id }}">{{ theme.name }}</a></td>
+                <td>{% if theme.is_active %}<span class="admin-badge">公開中</span>{% else %}下書き{% endif %}</td>
+                <td>{{ theme.file_count }}</td>
+                <td>{{ theme.updated_label }}</td>
+                <td>
+                    <a class="secondary-button" href="/admin/themes/{{ theme.id }}">編集</a>
+                    <a class="secondary-button" href="/admin/themes/{{ theme.id }}/customize">カスタマイズ</a>
+                    <a class="secondary-button" href="/admin/themes/{{ theme.id }}/revisions">履歴</a>
+                    {% if theme.is_active %}
+                    <form method="post" action="/admin/themes/{{ theme.id }}/deactivate" class="admin-inline-form">
+                        <button type="submit" class="secondary-button">公開を解除</button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="/admin/themes/{{ theme.id }}/activate" class="admin-inline-form">
+                        <button type="submit" class="secondary-button">公開する</button>
+                    </form>
+                    <form method="post" action="/admin/themes/{{ theme.id }}/delete" class="admin-inline-form" data-confirm="このテーマを削除しますか？ファイルと履歴もすべて削除されます。">
+                        <button type="submit" class="secondary-button danger">削除</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table></div>
+    {% endif %}
+</section>
+
+<section class="admin-section" aria-label="テーマを作成">
+    <h2 class="admin-h2">テーマを作成</h2>
+    <form method="post" action="/admin/themes" class="admin-form">
+        <label>テーマ名 <span class="badge-required">必須</span>
+            <input type="text" name="name" maxlength="100" required>
+        </label>
+        {% if let Some(message) = create_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+        <div class="admin-form-actions">
+            <button type="submit" class="primary-button">空のテーマを作成</button>
+        </div>
+    </form>
+    {% if !themes.is_empty() %}
+    <form method="post" action="/admin/themes/duplicate" class="admin-form">
+        <label>複製元のテーマ
+            <select name="source_id">
+                {% for theme in themes %}
+                <option value="{{ theme.id }}">{{ theme.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>新しいテーマ名 <span class="badge-required">必須</span>
+            <input type="text" name="name" maxlength="100" required>
+        </label>
+        <div class="admin-form-actions">
+            <button type="submit" class="secondary-button">複製して作成</button>
+        </div>
+    </form>
+    {% endif %}
+</section>
+
+<section class="admin-section" aria-label="テーマ名の変更">
+    <h2 class="admin-h2">テーマ名を変更</h2>
+    <form method="post" action="/admin/themes/rename" class="admin-form">
+        <label>テーマ
+            <select name="theme_id">
+                {% for theme in themes %}
+                <option value="{{ theme.id }}">{{ theme.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>新しい名前 <span class="badge-required">必須</span>
+            <input type="text" name="name" maxlength="100" required>
+        </label>
+        {% if let Some(message) = rename_error %}
+        <span class="field-error">{{ message }}</span>
+        {% endif %}
+        <div class="admin-form-actions">
+            <button type="submit" class="secondary-button">名前を変更</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

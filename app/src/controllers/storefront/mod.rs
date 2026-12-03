@@ -33,6 +33,7 @@ pub mod signup;
 pub mod sitemap;
 pub mod sns;
 pub mod special;
+pub mod theme_assets;
 pub mod totp;
 pub mod unsubscribe;
 

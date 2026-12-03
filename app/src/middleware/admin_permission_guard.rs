@@ -70,8 +70,9 @@ fn gate_for(path: &str) -> Gate {
             return Gate::Any;
         }
     }
-    const TABLE: [(&str, Gate); 21] = [
+    const TABLE: [(&str, Gate); 22] = [
         ("/admin/admins", Gate::OwnerOnly),
+        ("/admin/themes", Gate::OwnerOnly),
         ("/admin/orders", Gate::Area(AREA_SALES)),
         ("/admin/analytics", Gate::Area(AREA_SALES)),
         ("/admin/returns", Gate::Area(AREA_SALES)),
@@ -183,6 +184,8 @@ mod tests {
         // Not the mail/settings areas — and with the
         // deny-by-default fallthrough, owner-only.
         assert_eq!(gate_for("/admin/mailbox"), Gate::OwnerOnly);
+        assert_eq!(gate_for("/admin/themes"), Gate::OwnerOnly);
+        assert_eq!(gate_for("/admin/themes/3/preview/home"), Gate::OwnerOnly);
         assert_eq!(gate_for("/admin/settings2"), Gate::OwnerOnly);
     }
 
