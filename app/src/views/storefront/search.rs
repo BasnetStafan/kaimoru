@@ -55,4 +55,7 @@ pub struct SearchView {
 pub struct SuggestView {
     /// Suggested product names, best sellers first.
     pub names: Vec<String>,
+    /// Suggested products under the names, rendered as
+    /// compact card rows linking to their detail pages.
+    pub products: Vec<crate::services::search_service::SuggestProduct>,
 }

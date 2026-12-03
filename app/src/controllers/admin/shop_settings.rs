@@ -656,6 +656,15 @@ pub struct ThemeForm {
     /// Theme preset key.
     #[serde(default)]
     theme_preset: String,
+    /// Paper colour as typed.
+    #[serde(default)]
+    theme_paper: String,
+    /// Ink colour as typed.
+    #[serde(default)]
+    theme_ink: String,
+    /// Surface colour as typed.
+    #[serde(default)]
+    theme_surface: String,
     /// The settings form ticket (the shared scope).
     #[serde(default)]
     form_ticket: String,
@@ -727,6 +736,9 @@ pub async fn update_theme(
         } else {
             form.theme_preset
         },
+        theme_paper: form.theme_paper,
+        theme_ink: form.theme_ink,
+        theme_surface: form.theme_surface,
     };
     let settings = match shop_settings_service::validate_theme(&input, &current) {
         Ok(settings) => settings,
@@ -737,6 +749,9 @@ pub async fn update_theme(
             view.radius_error = field_error(&errors, "theme_button_radius");
             view.width_error = field_error(&errors, "theme_content_width");
             view.preset_error = field_error(&errors, "theme_preset");
+            view.paper_error = field_error(&errors, "theme_paper");
+            view.ink_error = field_error(&errors, "theme_ink");
+            view.surface_error = field_error(&errors, "theme_surface");
             view.form_ticket = settings_ticket(&pool, &session).await;
             return render(view);
         }

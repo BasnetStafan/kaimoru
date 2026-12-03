@@ -25,8 +25,8 @@
 //! wrapped `<select>` carrying the value.
 
 use crate::models::page_block::{
-    BLOCK_TYPES, BlockBackground, BlockDesign, BlockWidth, HTML_MAX_CHARS, PadStep, PageBlock,
-    Visibility, stored_blocks, type_description, type_label,
+    BLOCK_TYPES, BlockAlign, BlockBackground, BlockDesign, BlockWidth, HTML_MAX_CHARS, PadStep,
+    PageBlock, Visibility, stored_blocks, type_description, type_label,
 };
 use crate::models::{ProductCategory, ProductOption};
 use crate::util::xml::escape_xml;
@@ -213,25 +213,38 @@ fn fieldset(
 /// `<details>` so the group costs no room until opened.
 fn design_fields(design: &BlockDesign) -> String {
     let bg = |want: BlockBackground| if design.bg == want { " selected" } else { "" };
+    let al = |want: BlockAlign| {
+        if design.align == want {
+            " selected"
+        } else {
+            ""
+        }
+    };
     let pad = |have: PadStep, want: PadStep| if have == want { " selected" } else { "" };
     format!(
         "<details class=\"pb-design-fields\"><summary>デザイン</summary>\
          <label class=\"pb-editor-field\">背景<select data-design=\"bg\">\
          <option value=\"none\"{}>指定なし</option>\
          <option value=\"muted\"{}>やわらかい背景</option>\
-         <option value=\"accent\"{}>アクセント背景</option></select></label>\
+         <option value=\"accent\"{}>アクセント背景</option>\
+         <option value=\"accent_solid\"{}>アクセント背景（濃）</option></select></label>\
          <label class=\"pb-editor-field\">上の余白<select data-design=\"pad_top\">\
          <option value=\"none\"{}>なし</option><option value=\"small\"{}>小</option>\
          <option value=\"medium\"{}>中</option><option value=\"large\"{}>大</option></select></label>\
          <label class=\"pb-editor-field\">下の余白<select data-design=\"pad_bottom\">\
          <option value=\"none\"{}>なし</option><option value=\"small\"{}>小</option>\
          <option value=\"medium\"{}>中</option><option value=\"large\"{}>大</option></select></label>\
+         <label class=\"pb-editor-field\">配置<select data-design=\"align\">\
+         <option value=\"default\"{}>ブロック標準</option>\
+         <option value=\"left\"{}>左揃え</option><option value=\"center\"{}>中央揃え</option>\
+         <option value=\"right\"{}>右揃え</option></select></label>\
          <label class=\"pb-editor-field\">幅<select data-design=\"width\">\
          <option value=\"contained\"{}>コンテンツ幅</option>\
          <option value=\"full\"{}>全幅</option></select></label></details>",
         bg(BlockBackground::None),
         bg(BlockBackground::Muted),
         bg(BlockBackground::Accent),
+        bg(BlockBackground::AccentSolid),
         pad(design.pad_top, PadStep::None),
         pad(design.pad_top, PadStep::Small),
         pad(design.pad_top, PadStep::Medium),
@@ -240,6 +253,10 @@ fn design_fields(design: &BlockDesign) -> String {
         pad(design.pad_bottom, PadStep::Small),
         pad(design.pad_bottom, PadStep::Medium),
         pad(design.pad_bottom, PadStep::Large),
+        al(BlockAlign::Default),
+        al(BlockAlign::Left),
+        al(BlockAlign::Center),
+        al(BlockAlign::Right),
         if design.width == BlockWidth::Contained {
             " selected"
         } else {

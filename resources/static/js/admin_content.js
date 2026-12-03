@@ -588,6 +588,7 @@ document.querySelectorAll("[data-meta-counter]").forEach((field) => {
         pad_top: "none",
         pad_bottom: "none",
         width: "contained",
+        align: "default",
     };
 
     const FAQ_ITEM_HTML =

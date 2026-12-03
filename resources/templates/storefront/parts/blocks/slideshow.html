@@ -4,7 +4,7 @@
     <div class="pb-slides">
         {% for slide in slides %}
         <figure class="pb-slide">
-            <img src="{{ slide.image_path }}" alt="{{ slide.caption }}" loading="lazy" decoding="async">
+            <img src="{{ slide.image_path }}"{% if let Some(srcset) = slide.image_srcset() %} srcset="{{ srcset }}" sizes="(max-width: 1240px) 82vw, 984px"{% endif %} alt="{{ slide.caption }}" loading="lazy" decoding="async">
             {% if !slide.caption.is_empty() %}<figcaption>{{ slide.caption }}</figcaption>{% endif %}
         </figure>
         {% endfor %}

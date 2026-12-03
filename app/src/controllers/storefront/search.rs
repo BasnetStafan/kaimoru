@@ -249,11 +249,29 @@ async fn suggest(
     else {
         return empty();
     };
-    match search_service::suggest_names(&pool, &pattern, search_service::SUGGEST_LIMIT).await {
-        Ok(names) => render(SuggestView { names }),
+    let names =
+        match search_service::suggest_names(&pool, &pattern, search_service::SUGGEST_LIMIT).await {
+            Ok(names) => names,
+            Err(e) => {
+                tracing::error!("Suggest failed: {e}");
+                return empty();
+            }
+        };
+    // The product section degrades alone: a failed product
+    // query logs and leaves the name suggestions standing,
+    // never the other way round.
+    let products = match search_service::suggest_products(
+        &pool,
+        &pattern,
+        search_service::SUGGEST_PRODUCT_LIMIT,
+    )
+    .await
+    {
+        Ok(products) => products,
         Err(e) => {
-            tracing::error!("Suggest failed: {e}");
-            empty()
+            tracing::error!("Suggest products failed: {e}");
+            Vec::new()
         }
-    }
+    };
+    render(SuggestView { names, products })
 }

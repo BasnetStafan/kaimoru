@@ -816,6 +816,37 @@ img.hero-slide,
     color: var(--accent);
 }
 
+/* Product rows inside the suggestion list: a compact card
+   (thumb, name, card-style price) under the name rows. The
+   anchor stays the listbox option the combobox script
+   already walks; only its inner layout differs. */
+.suggest-list a.suggest-product {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.suggest-product-thumb {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: var(--r-md);
+    flex-shrink: 0;
+}
+.suggest-product-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.suggest-product-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.suggest-product-price {
+    font-size: 13px;
+    color: var(--muted-strong);
+}
+
 /* Mid widths (a laptop window, DevTools docked): the account
    links move behind the account icon's dropdown panel - the
    phone pattern - so the logo, search, cart and agent keep

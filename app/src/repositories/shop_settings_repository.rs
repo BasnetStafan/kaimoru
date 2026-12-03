@@ -18,7 +18,7 @@ const COLUMNS: &str = "shop_name, tagline, shop_description, contact_email, \
     homepage_page_id, rank_bronze_threshold_yen, rank_silver_threshold_yen, \
     rank_gold_threshold_yen, rank_bronze_earn_percent, \
     rank_silver_earn_percent, rank_gold_earn_percent, gift_enabled, \
-    gift_fee_yen, active_theme_id";
+    gift_fee_yen, active_theme_id, theme_paper, theme_ink, theme_surface";
 
 /// Returns the shop settings row, or `None` when it is missing
 /// (callers fall back to [`ShopSettings::fallback`]).
@@ -88,7 +88,8 @@ pub async fn update(
                 rank_silver_earn_percent = $34, \
                 rank_gold_earn_percent = $35, \
                 gift_enabled = $36, gift_fee_yen = $37, theme_preset = $38, \
-                updated_at = now(), updated_by = $39 \
+                updated_at = now(), updated_by = $39, \
+                theme_paper = $40, theme_ink = $41, theme_surface = $42 \
          WHERE id = 1",
     )
     .bind(&settings.shop_name)
@@ -130,6 +131,9 @@ pub async fn update(
     .bind(settings.gift_fee_yen)
     .bind(&settings.theme_preset)
     .bind(admin_id)
+    .bind(&settings.theme_paper)
+    .bind(&settings.theme_ink)
+    .bind(&settings.theme_surface)
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::db("update shop settings", e))?;

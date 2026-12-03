@@ -234,6 +234,10 @@ pub enum BlockBackground {
     Muted,
     /// The accent tint section background.
     Accent,
+    /// The solid accent scheme: accent background with
+    /// paper text and inverted buttons (the stylesheet
+    /// carries the scheme's descendant rules).
+    AccentSolid,
 }
 
 /// One padding step of a block's design: a fixed scale in
@@ -263,14 +267,41 @@ pub enum BlockWidth {
     Full,
 }
 
+/// A block's text alignment preset. The default keeps
+/// whatever alignment the block type itself bakes in
+/// (heroes centre, rich text starts); a chosen alignment
+/// overrides it for the whole section.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockAlign {
+    /// The block type's own alignment (the default).
+    #[default]
+    Default,
+    /// Left-aligned text.
+    Left,
+    /// Centred text.
+    Center,
+    /// Right-aligned text.
+    Right,
+}
+
+impl BlockAlign {
+    /// Whether this is the default alignment (the
+    /// serialisation skip predicate for the design field).
+    fn is_default(align: &BlockAlign) -> bool {
+        matches!(align, BlockAlign::Default)
+    }
+}
+
 /// A block's optional design presets (background,
-/// vertical padding, width). All-default is the stored
-/// shape of every pre-design block: the whole object is
-/// omitted from the serialisation then, so untouched
-/// blocks stay byte-identical.
+/// vertical padding, width, alignment). All-default is
+/// the stored shape of every pre-design block: the whole
+/// object is omitted from the serialisation then, so
+/// untouched blocks stay byte-identical.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockDesign {
-    /// Background preset.
+    /// Background preset (a colour scheme: background,
+    /// text and buttons move together in the stylesheet).
     #[serde(default)]
     pub bg: BlockBackground,
     /// Padding above the block.
@@ -282,6 +313,13 @@ pub struct BlockDesign {
     /// Width preset.
     #[serde(default)]
     pub width: BlockWidth,
+    /// Text alignment preset. Skipped at the default when
+    /// serialising: designs stored before alignment
+    /// existed carry no `align` key, and re-storing one
+    /// must stay byte-identical until an alignment is
+    /// actually chosen.
+    #[serde(default, skip_serializing_if = "BlockAlign::is_default")]
+    pub align: BlockAlign,
 }
 
 impl BlockDesign {
@@ -298,7 +336,14 @@ impl BlockDesign {
         match self.bg {
             BlockBackground::Muted => classes.push("pb-bg-muted"),
             BlockBackground::Accent => classes.push("pb-bg-accent"),
+            BlockBackground::AccentSolid => classes.push("pb-bg-accent-solid"),
             BlockBackground::None => {}
+        }
+        match self.align {
+            BlockAlign::Left => classes.push("pb-align-left"),
+            BlockAlign::Center => classes.push("pb-align-center"),
+            BlockAlign::Right => classes.push("pb-align-right"),
+            BlockAlign::Default => {}
         }
         match self.pad_top {
             PadStep::Small => classes.push("pb-pt-s"),
@@ -1798,6 +1843,36 @@ mod tests {
         assert!(parse_blocks("{}").is_err());
         assert!(parse_blocks(r#"[{"type":"video"}]"#).is_err());
         assert!(parse_blocks(r#"[{"type":"product","product_id":"x"}]"#).is_err());
+    }
+
+    #[test]
+    fn design_defaults_serialize_to_nothing() {
+        // An all-default design omits itself, and stored
+        // JSON from before alignment existed (no `align`
+        // key) still parses to the default.
+        let design = BlockDesign::default();
+        assert!(design.wrapper_classes().is_empty());
+        let parsed: BlockDesign =
+            serde_json::from_str(r#"{"bg":"muted"}"#).expect("pre-alignment JSON parses");
+        assert_eq!(parsed.bg, BlockBackground::Muted);
+        assert_eq!(parsed.align, BlockAlign::Default);
+        // A chosen alignment serialises under its own key
+        // and maps to its wrapper class; the solid scheme
+        // maps to its scheme class.
+        let chosen = BlockDesign {
+            bg: BlockBackground::AccentSolid,
+            align: BlockAlign::Center,
+            ..BlockDesign::default()
+        };
+        let json = serde_json::to_string(&chosen).expect("design serialises");
+        assert!(json.contains(r#""bg":"accent_solid""#), "{json}");
+        assert!(json.contains(r#""align":"center""#), "{json}");
+        assert_eq!(
+            chosen.wrapper_classes(),
+            vec!["pb-bg-accent-solid", "pb-align-center"]
+        );
+        let back: BlockDesign = serde_json::from_str(&json).expect("own JSON parses");
+        assert_eq!(back, chosen);
     }
 
     #[test]

@@ -3,7 +3,12 @@
 //! visitor's own cart, through the same service
 //! operations the agent cart API mounts — the two
 //! families share the implementation, so they can never
-//! diverge in stock rules, caps or error codes.
+//! diverge in stock rules, caps or error codes. The
+//! answers carry the service's `CartRender` shape: the
+//! cart plus its free-shipping progress, which the
+//! compiled storefront's cart drawer renders (the SDK
+//! reads the cart fields by name and never sees the
+//! difference).
 
 use axum::Json;
 use axum::extract::State;
@@ -21,7 +26,7 @@ use super::no_store;
 
 /// `GET /api/v1/cart` — the visitor's cart, read-only.
 pub async fn get_cart(State(pool): State<PgPool>, session: Session) -> Response {
-    match api_cart_service::read_cart(&pool, &session).await {
+    match api_cart_service::read_cart_render(&pool, &session).await {
         Ok(cart) => no_store(Json(cart).into_response()),
         Err(e) => {
             tracing::error!("v1 cart read failed: {e}");
@@ -32,7 +37,7 @@ pub async fn get_cart(State(pool): State<PgPool>, session: Session) -> Response 
 
 /// `POST /api/v1/cart` — ensure the visitor's cart exists.
 pub async fn ensure_cart(State(pool): State<PgPool>, session: Session) -> Response {
-    match api_cart_service::ensure_cart(&pool, &session).await {
+    match api_cart_service::ensure_cart_render(&pool, &session).await {
         Ok(cart) => no_store(Json(cart).into_response()),
         Err(e) => {
             tracing::error!("v1 cart ensure failed: {e}");
@@ -47,7 +52,7 @@ pub async fn add_item(
     session: Session,
     Json(request): Json<AddItemRequest>,
 ) -> Response {
-    match api_cart_service::add_item(
+    match api_cart_service::add_item_render(
         &pool,
         &session,
         request.product_id,
@@ -68,7 +73,13 @@ pub async fn update_item(
     session: Session,
     Json(request): Json<UpdateItemRequest>,
 ) -> Response {
-    match api_cart_service::update_item(&pool, &session, request.variant_id, request.quantity).await
+    match api_cart_service::update_item_render(
+        &pool,
+        &session,
+        request.variant_id,
+        request.quantity,
+    )
+    .await
     {
         Ok(cart) => no_store(Json(cart).into_response()),
         Err(e) => write_error_response(e),
@@ -82,7 +93,7 @@ pub async fn remove_item(
     session: Session,
     Json(request): Json<RemoveItemRequest>,
 ) -> Response {
-    match api_cart_service::remove_item(&pool, &session, request.variant_id).await {
+    match api_cart_service::remove_item_render(&pool, &session, request.variant_id).await {
         Ok(cart) => no_store(Json(cart).into_response()),
         Err(e) => write_error_response(e),
     }

@@ -25,6 +25,42 @@ pub async fn list_for_product(pool: &PgPool, product_id: i64) -> Result<Vec<Stri
     .map_err(|e| AppError::db("load product images", e))
 }
 
+/// Returns image rows for many products at once — the
+/// card grids' bulk read: `(product_id, image_path)` pairs
+/// ordered so each product's images arrive in display order.
+pub async fn list_for_products(
+    pool: &PgPool,
+    product_ids: &[i64],
+) -> Result<Vec<(i64, String)>, AppError> {
+    sqlx::query_as::<_, (i64, String)>(
+        "SELECT product_id, image_path FROM product_images \
+         WHERE product_id = ANY($1) ORDER BY product_id, sort_order, id",
+    )
+    .bind(product_ids)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| AppError::db("load product images in bulk", e))
+}
+
+/// Picks each product's second image out of ordered bulk
+/// rows (the [`list_for_products`] order): the first row per
+/// product is its main image, the second is the hover image
+/// the cards crossfade to. Products with fewer than two
+/// images are absent from the map. Pure, so the picking rule
+/// is unit-testable without a database.
+pub fn second_image_map(rows: Vec<(i64, String)>) -> std::collections::HashMap<i64, String> {
+    let mut seen: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
+    let mut seconds = std::collections::HashMap::new();
+    for (product_id, path) in rows {
+        let count = seen.entry(product_id).or_insert(0);
+        *count += 1;
+        if *count == 2 {
+            seconds.insert(product_id, path);
+        }
+    }
+    seconds
+}
+
 /// Replaces a product's whole image list inside the caller's
 /// transaction: the submitted order becomes sort_order 0..n,
 /// so the first path is the new main image. Detaching an image
@@ -72,4 +108,26 @@ pub async fn list_detailed(
     .fetch_all(pool)
     .await
     .map_err(|e| AppError::db("load product images with alt", e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::second_image_map;
+
+    #[test]
+    fn second_image_map_picks_each_products_second_row() {
+        let rows = vec![
+            (1, "a.png".to_string()),
+            (1, "b.png".to_string()),
+            (1, "c.png".to_string()),
+            (2, "only.png".to_string()),
+            (3, "x.png".to_string()),
+            (3, "y.png".to_string()),
+        ];
+        let map = second_image_map(rows);
+        assert_eq!(map.get(&1), Some(&"b.png".to_string()));
+        assert_eq!(map.get(&2), None);
+        assert_eq!(map.get(&3), Some(&"y.png".to_string()));
+        assert_eq!(map.len(), 2);
+    }
 }

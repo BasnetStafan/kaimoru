@@ -10,9 +10,9 @@
 
         <div class="detail-main">
             <div class="detail-image">
-                <img src="{{ product.medium_image_path() }}" data-fallback-src="{{ product.image_path }}" data-lightbox-src="{{ product.image_path }}" alt="{{ main_image_alt() }}" data-gallery-main{% if images.len() > 1 %} id="detail-main-image"{% endif %}>{% if images.len() > 1 %}
+                <img src="{{ product.medium_image_path() }}"{% if let Some(srcset) = product.srcset() %} srcset="{{ srcset }}" sizes="(max-width: 900px) 100vw, 55vw"{% endif %} data-fallback-src="{{ product.image_path }}" data-lightbox-src="{{ product.image_path }}" alt="{{ main_image_alt() }}" data-gallery-main{% if images.len() > 1 %} id="detail-main-image"{% endif %}>{% if images.len() > 1 %}
                 <div class="detail-thumbs">
-                    {% for img in images %}<button type="button" class="detail-thumb{% if loop.first %} is-active{% endif %}" data-full="{{ img.medium() }}" data-full-fallback="{{ img.original }}"><img src="{{ img.thumb() }}" data-fallback-src="{{ img.original }}" alt="{{ img.alt }}"></button>{% endfor %}
+                    {% for img in images %}<button type="button" class="detail-thumb{% if loop.first %} is-active{% endif %}" data-full="{{ img.medium() }}" data-full-fallback="{{ img.original }}"{% if let Some(srcset) = img.srcset() %} data-full-srcset="{{ srcset }}"{% endif %}><img src="{{ img.thumb() }}"{% if let Some(srcset) = img.srcset() %} srcset="{{ srcset }}" sizes="64px"{% endif %} data-fallback-src="{{ img.original }}" alt="{{ img.alt }}"></button>{% endfor %}
                 </div>{% endif %}
             </div>
             <div class="detail-buy">
@@ -47,29 +47,36 @@
         </div>
 
         {% if !product.description.is_empty() %}
-            <div class="detail-section">
-                <h2>商品説明</h2>
-                <p class="product-description only-pc">{{ product.description }}</p>
-                <p class="product-description only-sp">{% if !product.description_sp.is_empty() %}{{ product.description_sp }}{% else %}{{ product.description }}{% endif %}</p>
-            </div>
+            <details class="detail-section detail-accordion" open>
+                <summary>商品説明</summary>
+                <div class="detail-accordion-body">
+                    <p class="product-description only-pc">{{ product.description }}</p>
+                    <p class="product-description only-sp">{% if !product.description_sp.is_empty() %}{{ product.description_sp }}{% else %}{{ product.description }}{% endif %}</p>
+                </div>
+            </details>
         {% endif %}
 
         {% if !product.features_text.is_empty() %}
-            <div class="detail-section">
-                <h2>商品の特徴</h2>
-                <p class="product-description pre-line">{{ product.features_text }}</p>
-            </div>
+            <details class="detail-section detail-accordion">
+                <summary>商品の特徴</summary>
+                <div class="detail-accordion-body">
+                    <p class="product-description pre-line">{{ product.features_text }}</p>
+                </div>
+            </details>
         {% endif %}
 
         {% if !product.spec_text.is_empty() %}
-            <div class="detail-section">
-                <h2>仕様</h2>
-                <p class="product-description pre-line">{{ product.spec_text }}</p>
-            </div>
+            <details class="detail-section detail-accordion">
+                <summary>仕様</summary>
+                <div class="detail-accordion-body">
+                    <p class="product-description pre-line">{{ product.spec_text }}</p>
+                </div>
+            </details>
         {% endif %}
 
-        <div class="detail-section">
-            <h2>商品情報</h2>
+        <details class="detail-section detail-accordion">
+            <summary>商品情報</summary>
+            <div class="detail-accordion-body">
             <table class="confirm-table">
                 <tr><th>カテゴリー</th><td>{% if category_active %}<a href="/search?category={{ product.category|urlencode }}">{{ product.category }}</a>{% else %}{{ product.category }}{% endif %}</td></tr>
                 {% if !tags.is_empty() %}
@@ -88,7 +95,8 @@
                 <tr><th>消費税区分</th><td>{{ tax_class_display() }}</td></tr>
                 <tr><th>配送</th><td>{% if product.free_shipping %}送料無料・{% endif %}{% if product.cool_delivery %}クール便対応・{% endif %}{% if product.mail_delivery %}メール便対応・{% endif %}{% if product.lead_time_days.is_some() %}ご注文から約{{ product.lead_time_days.unwrap() }}日で発送{% else %}通常配送{% endif %}</td></tr>
             </table>
-        </div>
+            </div>
+        </details>
 
         <div class="detail-section" id="reviews">
             <h2>レビュー</h2>

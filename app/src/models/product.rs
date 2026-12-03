@@ -187,6 +187,18 @@ impl Product {
         crate::util::image_paths::medium_path(&self.image_path)
     }
 
+    /// The responsive `srcset` for the main image (the
+    /// derivative pair at the configured caps), for the
+    /// templates that serve it at more than one size;
+    /// `None` when no derivative applies.
+    pub fn srcset(&self) -> Option<String> {
+        crate::util::image_paths::srcset(
+            &self.image_path,
+            crate::config::CONFIG.image_thumb_max_px,
+            crate::config::CONFIG.image_medium_max_px,
+        )
+    }
+
     /// The regular price formatted, for the struck-through figure
     /// shown beside an active sale price.
     pub fn formatted_regular_price(&self) -> String {

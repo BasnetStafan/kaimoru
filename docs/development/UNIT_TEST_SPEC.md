@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 477 -->
+<!-- MAX_UT_ID: 491 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -42,6 +42,7 @@
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
 |---|---|---|---|---|---|
 | UT-307 | api::mcp::tools::tests::defaults_are_valid | api::mcp::tools | （未記入） | （未記入） | Pass |
+| UT-480 | repositories::product_image_repository::tests::second_image_map_picks_each_products_second_row | repositories::product_image_repository | カードホバー用の2枚目画像の選択 | 各商品の（並び順で）2行目だけが保持され、画像が1枚・0枚の商品はマップに含まれないこと | Pass |
 | UT-320 | api::mcp::tools::tests::draft_refuses_bad_email_and_missing_name | validate_draft | 異常系 | 形式不正なメールアドレスは address.email を名指しして拒否され、空の姓は address.family_name を名指しして拒否されること | Pass |
 | UT-321 | api::mcp::tools::tests::draft_refuses_bad_postal_phone_and_empty_key | validate_draft | 異常系 | 短い郵便番号と短い電話番号は各フィールドを名指しして拒否され、空の冪等キーは拒否されること | Pass |
 | UT-308 | api::mcp::tools::tests::inverted_price_range_is_refused | api::mcp::tools | （未記入） | （未記入） | Pass |
@@ -197,6 +198,7 @@
 | UT-402 | models::page_block::tests::validate_preserves_visibility_none | models::page_block | 表示設定の検証パススルー | 検証がブロックを正規化しながら visibility none を保持すること | Pass |
 | UT-384 | models::page_block::tests::validate_refuses_bad_urls_images_and_counts | models::page_block | フィールドルールの強制 | javascript: URL、外部画像パス、上限超過のリスト、上限超過の FAQ が、それぞれ名前付きエラーで拒否されること | Pass |
 | UT-385 | models::page_block::tests::validate_trims_and_fills_defaults | models::page_block | 正規化 | 検証が文字列をトリムし、スペーサーのスタイルと画像の配置のデフォルトを補完すること | Pass |
+| UT-478 | models::page_block::tests::design_defaults_serialize_to_nothing | models::page_block | ブロックデザインのデフォルト（配置＋カラースキーム） | すべてデフォルトのデザインはオブジェクト自体を出力せず、配置導入前のJSONは配置がデフォルトとして解釈され、選択したスキームと配置はシリアライズされて pb-bg-accent-solid と pb-align-center のラッパークラスに対応すること | Pass |
 
 ### app / models::payment
 
@@ -336,14 +338,14 @@
 
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
 |---|---|---|---|---|---|
-| UT-089 | services::admin::product_service::tests::detects_each_raster_type_from_its_magic_bytes | uploaded_image_extension | 検証 | PNG、JPEG、GIF87a/89a、WebP をマジックバイトで判定できること | Pass |
-| UT-090 | services::admin::product_service::tests::refuses_svg_and_other_non_raster_bytes | uploaded_image_extension | 異常系 | SVG、平文、空、WAVE は None になること | Pass |
-| UT-091 | services::admin::product_service::tests::stored_name_falls_back_to_the_bare_uuid | 保存ファイル名生成 | 異常系 | 元名が使えない場合は UUID のみの stem になること | Pass |
-| UT-092 | services::admin::product_service::tests::stored_name_keeps_japanese_letters | 保存ファイル名生成 | 変換 | 「夏用シャツ-」で始まり、日本語が保持されること | Pass |
-| UT-093 | services::admin::product_service::tests::stored_name_prefixes_the_first_five_letters | 保存ファイル名生成 | 変換 | 先頭5文字「summe-」＋拡張子 .png になること | Pass |
-| UT-094 | services::admin::product_service::tests::stored_name_sanitises_a_traversal_filename | 保存ファイル名生成 | 異常系・パストラバーサル対策 | 「evil-」で始まり、/ も \ も含まないこと | Pass |
-| UT-095 | services::admin::product_service::tests::stored_name_uses_the_detected_extension_not_the_clients | 保存ファイル名生成 | 検証 | クライアント申告でなく検出した拡張子 .png が使われ、.jpeg を含まないこと | Pass |
-| UT-096 | services::admin::product_service::tests::upload_paths_must_stay_inside_the_uploads_store | is_upload_path | 異常系 | uploads 外、.. を含むパス、外部 URL、不存在ファイルはすべて false になること | Pass |
+| UT-481 | services::admin::image_service::tests::detects_each_raster_type_from_its_magic_bytes | uploaded_image_extension | 検証 | PNG、JPEG、GIF87a/89a、WebP をマジックバイトで判定できること | Pass |
+| UT-482 | services::admin::image_service::tests::refuses_svg_and_other_non_raster_bytes | uploaded_image_extension | 異常系 | SVG、平文、空、WAVE は None になること | Pass |
+| UT-483 | services::admin::image_service::tests::stored_name_falls_back_to_the_bare_uuid | 保存ファイル名生成 | 異常系 | 元名が使えない場合は UUID のみの stem になること | Pass |
+| UT-484 | services::admin::image_service::tests::stored_name_keeps_japanese_letters | 保存ファイル名生成 | 変換 | 「夏用シャツ-」で始まり、日本語が保持されること | Pass |
+| UT-485 | services::admin::image_service::tests::stored_name_prefixes_the_first_five_letters | 保存ファイル名生成 | 変換 | 先頭5文字「summe-」＋拡張子 .png になること | Pass |
+| UT-486 | services::admin::image_service::tests::stored_name_sanitises_a_traversal_filename | 保存ファイル名生成 | 異常系・パストラバーサル対策 | 「evil-」で始まり、/ も \ も含まないこと | Pass |
+| UT-487 | services::admin::image_service::tests::stored_name_uses_the_detected_extension_not_the_clients | 保存ファイル名生成 | 検証 | クライアント申告でなく検出した拡張子 .png が使われ、.jpeg を含まないこと | Pass |
+| UT-488 | services::admin::image_service::tests::upload_paths_must_stay_inside_the_uploads_store | is_upload_path | 異常系 | uploads 外、.. を含むパス、外部 URL、不存在ファイルはすべて false になること | Pass |
 
 ### app / services::admin::rfm_service
 
@@ -456,6 +458,7 @@
 
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
 |---|---|---|---|---|---|
+| UT-489 | services::api_cart_service::tests::cart_render_serializes_cart_fields_and_shipping_progress | services::api_cart_service | カートドロワーの描画ペイロード | 描画ペイロードはカート自身のフィールドをフラットにシリアライズし、カートページと同じ totals 呼び出しから得た送料無料の閾値と残額を併せて持つこと | Pass |
 | UT-340 | services::blog_service::tests::feed_escapes_operator_text | services::blog_service | （未記入） | &、<、> を含む記事タイトルと抜粋 | Pass |
 | UT-341 | services::blog_service::tests::feed_renders_channel_and_items_with_absolute_links | services::blog_service | （未記入） | 公開中の記事1件とベース URL | Pass |
 | UT-347 | services::blog_service::tests::render_body_marks_embeds_and_caches_no_form | services::blog_service | レンダリングキャッシュの埋め込み契約（CMS_SPEC §8） | 商品ショートコードとカテゴリショートコードを1つずつ含む Markdown 記事 | Pass |
@@ -667,6 +670,7 @@
 
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
 |---|---|---|---|---|---|
+| UT-490 | services::search_service::tests::suggest_product_maps_card_price_and_badge_rules | services::search_service | サジェスト商品のマッピング | 価格ラベルはカードの規則（セール期間中は通常価格を取り消し線付きで併記したセール価格）に従い、サムネイルは派生画像ヘルパーで解決され、売り切れは在庫追跡・バックオーダー可否・在庫数の規則に従うこと | Pass |
 | UT-302 | services::sitemap_service::tests::escapes_all_five_xml_specials | services::sitemap_service | （未記入） | （未記入） | 未実施 |
 | UT-365 | services::sitemap_service::tests::page_path_uses_each_types_namespace | services::sitemap_service | 変換 | サイトマップの page_path：layout が landing の slug は /lp/{slug} に、standard は /pages/{slug} に対応付けられること | Pass |
 | UT-303 | services::sitemap_service::tests::render_escapes_specials_in_locations | services::sitemap_service | （未記入） | （未記入） | 未実施 |
@@ -791,6 +795,7 @@
 
 | 試験ID | テスト名（フルパス） | 対象（関数・対象） | 試験観点 | 期待結果 | 結果 |
 |---|---|---|---|---|---|
+| UT-491 | util::image_paths::tests::srcset_lists_both_derivatives_with_their_caps | util::image_paths | レスポンシブ srcset の構築 | アップロードしたラスター画像のパスは thumb と medium の両派生を設定上限を幅記述子として列挙し、アップロード外・GIF・空パスは None を返すこと | Pass |
 | UT-348 | util::shortcode::tests::malformed_tokens_stay_literal | util::shortcode | ショートコード文法の厳密性 | 空の数字、英字、内側の空白、閉じ括弧が1つだけ、複数形の種別ワード、オーバーフローする数値、非 ASCII の種別ワードといったすべての不正な形状は、mark_embeds と strip_shortcodes を変更されずリテラルテキストとして通過すること | Pass |
 | UT-349 | util::shortcode::tests::marks_duplicates_and_adjacent_tokens | util::shortcode | 重複・隣接トークンのマーキング | 同じ商品トークンを2つ連続させ、テキストの後に別の商品トークンを置いた場合、各出現がその場でそれぞれのプレースホルダコメントになること | Pass |
 | UT-350 | util::shortcode::tests::marks_product_and_category_tokens | util::shortcode | 両種別トークンのマーキング | 日本語テキストの間に商品トークンとカテゴリトークンを1つずつ含む HTML テキストで、両トークンがプレースホルダコメントになり、周囲のテキストは変更されないこと | Pass |
@@ -928,6 +933,7 @@
 | UT-458 | models::shop_settings::theme_tests::each_preset_emits_its_scoped_stylesheet | models::shop_settings | テーマプリセットの出力 | bold/minimal/soft の各プリセットが、その特徴となるアクセント変数と `[data-theme-preset]` スコープのルールを出力すること | Pass |
 | UT-459 | models::shop_settings::theme_tests::an_unknown_preset_degrades_to_no_output | models::shop_settings | テーマプリセットの未知キー | 未知の（悪意ある）保存済みプリセットキーは何も出力せず、`theme_preset_css` が None を返し、組み込みの見た目に劣化して出力にはならないこと | Pass |
 | UT-460 | models::shop_settings::theme_tests::knobs_are_emitted_after_the_preset_so_they_win | models::shop_settings | テーマプリセットの優先順位 | プリセット bold にノブのアクセントを設定した場合、出力CSSでノブの `--accent` 宣言がプリセットの後ろに来て、ノブが勝つこと | Pass |
+| UT-479 | models::shop_settings::theme_tests::base_colour_knobs_emit_only_when_set | models::shop_settings | ベースカラーノブの出力 | ノブ未設定では上書きCSSは空になり、設定した各ノブはプリセットCSSの後ろにカスタムプロパティを出力してノブが勝ち、#RRGGBB でない値は出力しないこと | Pass |
 <!-- INVENTORY:END -->
 
 ## 実施記録

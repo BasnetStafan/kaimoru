@@ -299,6 +299,57 @@ pub async fn search(pool: &PgPool, args: SearchArgs<'_>) -> Result<SearchOutcome
     })
 }
 
+/// One product row of the suggestion fragment's product
+/// section: exactly the columns the card-style rendering
+/// needs (price pair and sale window for the effective-price
+/// rule, variant stock sum for the sold-out badge).
+#[derive(sqlx::FromRow)]
+pub struct SuggestProductRow {
+    /// Product id (the row links to its detail page).
+    pub id: i64,
+    /// Product name.
+    pub name: String,
+    /// Main image path (the card derivative is derived from it).
+    pub image_path: String,
+    /// Regular price, in yen.
+    pub price_yen: i64,
+    /// Sale price, in yen, when one is registered.
+    pub sale_price_yen: Option<i64>,
+    /// Sale window start, when bounded.
+    pub sale_starts_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Sale window end, when bounded.
+    pub sale_ends_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Total variant stock.
+    pub stock: i32,
+    /// Whether stock is tracked for this product.
+    pub track_stock: bool,
+    /// Whether backorders are accepted.
+    pub allow_backorder: bool,
+}
+
+/// Suggests products for the search box's product section:
+/// the same visibility predicates and best-seller order as
+/// the name suggestions, under the same statement timeout.
+pub async fn suggest_products(
+    pool: &PgPool,
+    pattern: &str,
+    limit: i64,
+) -> Result<Vec<SuggestProductRow>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SET LOCAL statement_timeout = '500ms'")
+        .execute(&mut *tx)
+        .await?;
+    let rows = sqlx::query_as::<_, SuggestProductRow>(
+        "SELECT id, name, image_path, price_yen, sale_price_yen, sale_starts_at, sale_ends_at, (SELECT COALESCE(SUM(stock), 0)::int FROM product_variants pv WHERE pv.product_id = products.id AND pv.is_enabled) AS stock, track_stock, allow_backorder FROM products LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s ON s.product_id = products.id WHERE status = 'public' AND (publish_starts_at IS NULL OR publish_starts_at <= now()) AND (publish_ends_at IS NULL OR publish_ends_at > now()) AND name ILIKE $1 ORDER BY COALESCE(s.sold, 0) DESC LIMIT $2",
+    )
+    .bind(pattern)
+    .bind(limit)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(rows)
+}
+
 /// Suggests product names for the search box (htmx fragment).
 /// Names only, best sellers first, under the same statement timeout.
 pub async fn suggest(pool: &PgPool, pattern: &str, limit: i64) -> Result<Vec<String>, sqlx::Error> {

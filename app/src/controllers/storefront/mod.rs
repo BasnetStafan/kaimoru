@@ -266,16 +266,38 @@ pub async fn product_cards(
     let ids: Vec<i64> = products.iter().map(|p| p.id).collect();
     let aggregates = review_service::aggregate_map(pool, &ids).await;
     let favorites = crate::services::favorite_service::favorite_id_set(pool, viewer, &ids).await;
+    // The hover image is decoration: a failed bulk read logs
+    // and leaves every card single-image, never fails a page.
+    let second_images =
+        match crate::repositories::product_image_repository::list_for_products(pool, &ids).await {
+            Ok(rows) => crate::repositories::product_image_repository::second_image_map(rows),
+            Err(e) => {
+                tracing::error!("card hover images failed: {e}");
+                std::collections::HashMap::new()
+            }
+        };
     products
         .into_iter()
         .map(|product| {
             let rating = aggregates.get(&product.id).copied().unwrap_or_default();
             let is_favorite = favorites.contains(&product.id);
+            let second_image = second_images.get(&product.id).map(|path| {
+                crate::views::storefront::product_card::CardHoverImage {
+                    thumb: crate::util::image_paths::thumb_path(path),
+                    original: path.clone(),
+                    srcset: crate::util::image_paths::srcset(
+                        path,
+                        crate::config::CONFIG.image_thumb_max_px,
+                        crate::config::CONFIG.image_medium_max_px,
+                    ),
+                }
+            });
             crate::views::storefront::product_card::ProductCard {
                 product,
                 rating,
                 is_favorite,
                 is_member: viewer.is_some(),
+                second_image,
                 action: crate::views::storefront::product_card::ProductCardAction::Storefront,
             }
         })

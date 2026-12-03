@@ -9,6 +9,18 @@
 
 use askama::Template;
 
+/// The responsive `srcset` for a block image (the
+/// derivative pair at the configured caps); `None` when
+/// no derivative applies — the block templates then emit
+/// no `srcset` at all, exactly as before.
+fn block_image_srcset(image_path: &str) -> Option<String> {
+    crate::util::image_paths::srcset(
+        image_path,
+        crate::config::CONFIG.image_thumb_max_px,
+        crate::config::CONFIG.image_medium_max_px,
+    )
+}
+
 /// Renders parts/blocks/hero.html: the headline block with
 /// an optional image and call-to-action button.
 #[derive(Template)]
@@ -25,6 +37,14 @@ pub struct HeroBlockView {
     pub cta_label: String,
     /// CTA button target.
     pub cta_url: String,
+}
+
+impl HeroBlockView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
 }
 
 /// Renders parts/blocks/rich_text.html: a text block whose
@@ -53,6 +73,14 @@ pub struct ImageBlockView {
     pub link_url: String,
 }
 
+impl ImageBlockView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
+}
+
 /// Renders parts/blocks/image_text.html: the two-column
 /// image-and-text block.
 #[derive(Template)]
@@ -66,6 +94,14 @@ pub struct ImageTextBlockView {
     pub headline: String,
     /// The text column's rendered HTML (shared pipeline).
     pub body_html: String,
+}
+
+impl ImageTextBlockView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
 }
 
 /// Renders parts/blocks/cta.html: the banner with one
@@ -117,6 +153,14 @@ pub struct SlideView {
     pub caption: String,
 }
 
+impl SlideView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
+}
+
 /// Renders parts/blocks/slideshow.html: the scroll-snap
 /// carousel (stylesheet-only, no script, no autoplay).
 #[derive(Template)]
@@ -138,6 +182,14 @@ pub struct ColumnView {
     /// Link target wrapping the image and headline;
     /// empty renders them unlinked.
     pub link_url: String,
+}
+
+impl ColumnView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
 }
 
 /// Renders parts/blocks/columns.html: the row of text
@@ -175,6 +227,14 @@ pub struct CategoryListCardView {
     /// first public product's thumbnail); empty renders
     /// a name-only card.
     pub image_path: String,
+}
+
+impl CategoryListCardView {
+    /// The image's responsive `srcset` (see
+    /// the module's shared helper).
+    pub fn image_srcset(&self) -> Option<String> {
+        block_image_srcset(&self.image_path)
+    }
 }
 
 /// Renders parts/blocks/category_list.html: the grid of

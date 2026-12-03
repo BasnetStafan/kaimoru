@@ -15,8 +15,12 @@
     padding: 40px 24px;
 }
 .pb-hero-image {
-    max-width: 100%;
-    height: auto;
+    width: 100%;
+    /* The compiled hero's own ratio: the space is reserved
+       before the file arrives, so the text below never
+       jumps. */
+    aspect-ratio: 21 / 9;
+    object-fit: cover;
     border-radius: 8px;
     margin-bottom: 24px;
 }
@@ -34,8 +38,9 @@
     text-align: center;
 }
 .pb-image img {
-    max-width: 100%;
-    height: auto;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
     border-radius: 8px;
 }
 .pb-image figcaption {
@@ -55,7 +60,8 @@
 }
 .pb-image-text-media img {
     width: 100%;
-    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
     border-radius: 8px;
 }
 .pb-image-text.pb-image-right {
@@ -123,6 +129,39 @@
 .pb-bg-accent {
     background: var(--accent-tint);
     border-radius: 12px;
+}
+/* The solid scheme: background, text and buttons move
+   together — paper text on the accent ground, the filled
+   buttons inverted to paper, the outline buttons to a
+   paper outline. Muted-toned text inside takes the paper
+   colour too, so nothing keeps the ink-on-light tone. */
+.pb-bg-accent-solid {
+    background: var(--accent);
+    border-radius: 12px;
+    color: var(--paper);
+    --muted-strong: var(--paper);
+}
+.pb-bg-accent-solid .primary-button,
+.pb-bg-accent-solid .add-cart-button {
+    background-color: var(--paper);
+    color: var(--accent);
+    border-color: var(--paper);
+}
+.pb-bg-accent-solid .secondary-button {
+    background-color: transparent;
+    color: var(--paper);
+    border-color: var(--paper);
+}
+/* Alignment presets: the wrapper's choice overrides the
+   block type's own baked alignment for the whole section. */
+.pb-align-left > .pb-block {
+    text-align: left;
+}
+.pb-align-center > .pb-block {
+    text-align: center;
+}
+.pb-align-right > .pb-block {
+    text-align: right;
 }
 .pb-pt-s { padding-top: 16px; }
 .pb-pt-m { padding-top: 32px; }

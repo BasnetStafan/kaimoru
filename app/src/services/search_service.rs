@@ -46,8 +46,76 @@ pub async fn suggest_names(
     Ok(search_repository::suggest(pool, pattern, limit).await?)
 }
 
+/// One product in the suggestion fragment's product section,
+/// rendered like a compact card: thumbnail, name, the price
+/// in force (with the regular price struck through while a
+/// sale runs, exactly as the product cards show it) and the
+/// card's sold-out state.
+pub struct SuggestProduct {
+    /// Product id; the row links to `/products/{id}`.
+    pub id: i64,
+    /// Product name.
+    pub name: String,
+    /// Card-sized derivative of the main image.
+    pub thumb_path: String,
+    /// The price in force, formatted for display.
+    pub price_label: String,
+    /// The regular price, formatted, while a sale is in
+    /// force; `None` otherwise.
+    pub regular_price_label: Option<String>,
+    /// Whether the card's sold-out rule applies (stock
+    /// tracked, no backorders, nothing left).
+    pub sold_out: bool,
+}
+
+/// Maps one repository row to the fragment's product shape.
+/// Pure (the caller supplies `now` for the sale window), so
+/// the price and badge rules are unit-testable without a
+/// database.
+fn map_suggest_product(
+    row: search_repository::SuggestProductRow,
+    now: chrono::DateTime<chrono::Utc>,
+) -> SuggestProduct {
+    let effective = crate::pricing::effective_price_yen(
+        row.price_yen,
+        row.sale_price_yen,
+        row.sale_starts_at,
+        row.sale_ends_at,
+        now,
+    );
+    SuggestProduct {
+        id: row.id,
+        name: row.name,
+        thumb_path: crate::util::image_paths::thumb_path(&row.image_path),
+        price_label: crate::pricing::display_price(effective),
+        regular_price_label: (effective < row.price_yen)
+            .then(|| crate::pricing::display_price(row.price_yen)),
+        sold_out: row.track_stock && !row.allow_backorder && row.stock == 0,
+    }
+}
+
+/// Products for the suggestion fragment's product section,
+/// best sellers first, under the name suggestions' own
+/// visibility rules.
+pub async fn suggest_products(
+    pool: &PgPool,
+    pattern: &str,
+    limit: i64,
+) -> Result<Vec<SuggestProduct>, AppError> {
+    let rows = search_repository::suggest_products(pool, pattern, limit).await?;
+    let now = chrono::Utc::now();
+    Ok(rows
+        .into_iter()
+        .map(|row| map_suggest_product(row, now))
+        .collect())
+}
+
 /// Maximum suggestions returned for one keystroke query.
 pub const SUGGEST_LIMIT: i64 = 8;
+/// Maximum products in the suggestion fragment's product
+/// section: fewer than the name rows, so the box stays a
+/// suggestion list, not a results page.
+pub const SUGGEST_PRODUCT_LIMIT: i64 = 4;
 /// Queries are capped at this many characters before splitting.
 const MAX_QUERY_CHARS: usize = 50;
 /// At most this many terms are searched; extra terms are dropped.
@@ -287,7 +355,55 @@ pub fn suggest_allowed(ip: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_patterns, normalize_query_width, parse_sort, suggest_pattern};
+    use super::{
+        map_suggest_product, normalize_patterns, normalize_query_width, parse_sort, suggest_pattern,
+    };
+    use crate::repositories::search_repository::SuggestProductRow;
+
+    fn suggest_row() -> SuggestProductRow {
+        SuggestProductRow {
+            id: 7,
+            name: "テスト商品".to_string(),
+            image_path: "/static/images/test.png".to_string(),
+            price_yen: 2_000,
+            sale_price_yen: None,
+            sale_starts_at: None,
+            sale_ends_at: None,
+            stock: 5,
+            track_stock: true,
+            allow_backorder: false,
+        }
+    }
+
+    #[test]
+    fn suggest_product_maps_card_price_and_badge_rules() {
+        let now = chrono::Utc::now();
+        // No sale: the price in force is the regular price,
+        // nothing is struck through, stock means not sold out.
+        let plain = map_suggest_product(suggest_row(), now);
+        assert_eq!(plain.price_label, crate::pricing::display_price(2_000));
+        assert_eq!(plain.regular_price_label, None);
+        assert!(!plain.sold_out);
+        // A live sale: the sale price leads and the regular
+        // price rides along for the struck-through rendering.
+        let mut sale = suggest_row();
+        sale.sale_price_yen = Some(1_500);
+        let on_sale = map_suggest_product(sale, now);
+        assert_eq!(on_sale.price_label, crate::pricing::display_price(1_500));
+        assert_eq!(
+            on_sale.regular_price_label,
+            Some(crate::pricing::display_price(2_000))
+        );
+        // The card's sold-out rule: tracked, no backorders,
+        // nothing left.
+        let mut out = suggest_row();
+        out.stock = 0;
+        assert!(map_suggest_product(out, now).sold_out);
+        let mut backorder = suggest_row();
+        backorder.stock = 0;
+        backorder.allow_backorder = true;
+        assert!(!map_suggest_product(backorder, now).sold_out);
+    }
 
     #[test]
     fn terms_become_contains_patterns() {

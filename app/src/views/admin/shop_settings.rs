@@ -256,6 +256,12 @@ pub struct ThemeSettingsView {
     pub width_error: Option<String>,
     /// Theme preset field error.
     pub preset_error: Option<String>,
+    /// Paper colour field error.
+    pub paper_error: Option<String>,
+    /// Ink colour field error.
+    pub ink_error: Option<String>,
+    /// Surface colour field error.
+    pub surface_error: Option<String>,
     /// The live DB theme, when one is published: the
     /// hub's top card (§9.5). `None` under the compiled
     /// default.
@@ -286,6 +292,9 @@ impl ThemeSettingsView {
             radius_error: None,
             width_error: None,
             preset_error: None,
+            paper_error: None,
+            ink_error: None,
+            surface_error: None,
             active_theme: None,
             library: Vec::new(),
             is_owner: false,

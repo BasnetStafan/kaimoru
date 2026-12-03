@@ -182,6 +182,9 @@ pub fn validate_settings(
         theme_button_radius: current.theme_button_radius.clone(),
         theme_content_width: current.theme_content_width.clone(),
         theme_preset: current.theme_preset.clone(),
+        theme_paper: current.theme_paper.clone(),
+        theme_ink: current.theme_ink.clone(),
+        theme_surface: current.theme_surface.clone(),
         shop_name: input.shop_name.trim().to_string(),
         tagline: input.tagline.trim().to_string(),
         shop_description: input.shop_description.trim().to_string(),
@@ -453,6 +456,15 @@ fn changed_fields(current: &ShopSettings, next: &ShopSettings) -> Vec<&'static s
     }
     if current.theme_content_width != next.theme_content_width {
         changed.push("theme_content_width");
+    }
+    if current.theme_paper != next.theme_paper {
+        changed.push("theme_paper");
+    }
+    if current.theme_ink != next.theme_ink {
+        changed.push("theme_ink");
+    }
+    if current.theme_surface != next.theme_surface {
+        changed.push("theme_surface");
     }
     if current.theme_preset != next.theme_preset {
         changed.push("theme_preset");
@@ -926,8 +938,8 @@ pub fn validate_ranks(
 }
 
 /// The raw theme settings form as submitted
-/// (CMS_SPEC §10): the accent as typed (empty = the
-/// built-in colour) and the three closed-enum keys.
+/// (CMS_SPEC §10): the colours as typed (empty = the
+/// built-in colour) and the closed-enum keys.
 #[derive(Clone, Default)]
 pub struct ThemeSettingsInput {
     /// Accent colour as typed: a `#RRGGBB` hex or empty.
@@ -940,6 +952,12 @@ pub struct ThemeSettingsInput {
     pub theme_content_width: String,
     /// Theme preset key as chosen.
     pub theme_preset: String,
+    /// Paper colour as typed: a `#RRGGBB` hex or empty.
+    pub theme_paper: String,
+    /// Ink colour as typed: a `#RRGGBB` hex or empty.
+    pub theme_ink: String,
+    /// Surface colour as typed: a `#RRGGBB` hex or empty.
+    pub theme_surface: String,
 }
 
 impl ThemeSettingsInput {
@@ -952,6 +970,9 @@ impl ThemeSettingsInput {
             theme_button_radius: settings.theme_button_radius.clone(),
             theme_content_width: settings.theme_content_width.clone(),
             theme_preset: settings.theme_preset.clone(),
+            theme_paper: settings.theme_paper.clone(),
+            theme_ink: settings.theme_ink.clone(),
+            theme_surface: settings.theme_surface.clone(),
         }
     }
 }
@@ -1001,12 +1022,38 @@ pub fn validate_theme(
             "テーマプリセットの指定が不正です。",
         ));
     }
+    // The base colours validate exactly like the accent:
+    // a strict `#RRGGBB` or empty (the built-in colour).
+    let paper = input.theme_paper.trim().to_string();
+    if !paper.is_empty() && !crate::models::shop_settings::is_valid_accent(&paper) {
+        errors.push(FieldError::new(
+            "theme_paper",
+            "ペーパーカラーは #RRGGBB の形式（例：#FAF8F4）で入力してください。",
+        ));
+    }
+    let ink = input.theme_ink.trim().to_string();
+    if !ink.is_empty() && !crate::models::shop_settings::is_valid_accent(&ink) {
+        errors.push(FieldError::new(
+            "theme_ink",
+            "インクカラーは #RRGGBB の形式（例：#232825）で入力してください。",
+        ));
+    }
+    let surface = input.theme_surface.trim().to_string();
+    if !surface.is_empty() && !crate::models::shop_settings::is_valid_accent(&surface) {
+        errors.push(FieldError::new(
+            "theme_surface",
+            "サーフェスカラーは #RRGGBB の形式（例：#FFFFFF）で入力してください。",
+        ));
+    }
     let mut settings = current.clone();
     settings.theme_accent = accent;
     settings.theme_font = input.theme_font.clone();
     settings.theme_button_radius = input.theme_button_radius.clone();
     settings.theme_content_width = input.theme_content_width.clone();
     settings.theme_preset = input.theme_preset.clone();
+    settings.theme_paper = paper;
+    settings.theme_ink = ink;
+    settings.theme_surface = surface;
     if errors.is_empty() {
         Ok(settings)
     } else {

@@ -79,6 +79,30 @@ pub fn thumb_path(path: &str) -> String {
     derivative_path(path, THUMB_SUFFIX)
 }
 
+/// The responsive `srcset` value for an image: the thumb
+/// and medium derivatives with their width descriptors,
+/// for the templates' `srcset` attributes. The descriptors
+/// are the derivatives' longest-edge caps (the pipeline's
+/// configured maxima), so for a non-square image the true
+/// width is at most the descriptor — the browser's pick
+/// stays conservative, never under-served. `None` when no
+/// derivative applies (seed art, GIFs, the placeholder):
+/// those templates emit no `srcset` at all and keep
+/// serving the path itself, exactly as before.
+pub fn srcset(path: &str, thumb_w: u32, medium_w: u32) -> Option<String> {
+    if path.is_empty() {
+        return None;
+    }
+    let thumb = thumb_path(path);
+    if thumb == path {
+        return None;
+    }
+    Some(format!(
+        "{thumb} {thumb_w}w, {} {medium_w}w",
+        medium_path(path)
+    ))
+}
+
 /// The detail-sized derivative path for a product image path.
 pub fn medium_path(path: &str) -> String {
     derivative_path(path, MEDIUM_SUFFIX)
@@ -86,7 +110,23 @@ pub fn medium_path(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{medium_path, thumb_path};
+    use super::{medium_path, srcset, thumb_path};
+
+    #[test]
+    fn srcset_lists_both_derivatives_with_their_caps() {
+        assert_eq!(
+            srcset("/static/images/uploads/a-b.jpg", 480, 1024),
+            Some(
+                "/static/images/uploads/a-b_thumb.jpg 480w, \
+                 /static/images/uploads/a-b_medium.jpg 1024w"
+                    .to_string()
+            )
+        );
+        // No derivative, no srcset: seed art, GIFs, empty.
+        assert_eq!(srcset("/static/images/hero.jpg", 480, 1024), None);
+        assert_eq!(srcset("/static/images/uploads/anim.gif", 480, 1024), None);
+        assert_eq!(srcset("", 480, 1024), None);
+    }
 
     #[test]
     fn upload_paths_map_to_derivatives() {

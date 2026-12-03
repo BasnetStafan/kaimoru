@@ -19,6 +19,7 @@
 
 .product-card > a:first-child {
     display: block;
+    position: relative;
     border-radius: var(--r-md);
     overflow: hidden;
     background-color: var(--tint);
@@ -29,6 +30,28 @@
     display: block;
     aspect-ratio: 1 / 1;
     object-fit: cover;
+}
+
+/* The second gallery image overlays the main one and
+   crossfades in only where a hover-capable fine pointer
+   exists — touch devices never download the swap state or
+   flash it on tap. */
+.product-card .card-img-hover {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .product-card:hover .card-img-hover {
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .product-card .card-img-hover {
+        transition: none;
+    }
 }
 
 .product-card h3 {
@@ -598,6 +621,11 @@
     border-radius: var(--r-md);
     width: 100%;
     display: block;
+    /* Reserve the card grid's square before the file
+       arrives, so the buy column never jumps (the thumbs
+       keep their own fixed size from style.css). */
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
 }
 
 .detail-buy h1 {
@@ -943,6 +971,19 @@ body.lightbox-open {
 .detail-section h2 {
     margin: 0 0 12px;
     font-size: 18px;
+}
+
+/* PDP accordions: the below-gallery sections as native
+   <details>, the FAQ block's script-free pattern. The
+   summary carries the section heading's type; the body
+   keeps the old heading-to-content gap. */
+.detail-accordion summary {
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 700;
+}
+.detail-accordion-body {
+    margin-top: 12px;
 }
 
 /* The spec table inside the de-boxed section drops its white
@@ -2173,6 +2214,152 @@ body.lightbox-open {
     line-height: 1;
     cursor: pointer;
     color: var(--muted-strong);
+}
+
+/* Cart drawer: the slide-out cart the layout's shell hosts
+   and app.js fills from the theme API's session cart. The
+   panel rides the right edge over the quick-add backdrop's
+   dim; the free-shipping block reuses the cart page's
+   ship-progress classes, so the two surfaces read alike. */
+.cart-drawer {
+    position: fixed;
+    inset: 0;
+    /* Above the sticky header (100), the mobile buy bar
+       (90) and the account dropdown (120); the toast region
+       (300) and the lightbox (1200) stay above it. */
+    z-index: 130;
+}
+.cart-drawer[hidden] {
+    display: none;
+}
+.cart-drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(38, 35, 30, 0.5);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+.cart-drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(420px, 100vw);
+    height: 100%;
+    background: var(--surface);
+    box-shadow: -12px 0 40px rgba(38, 35, 30, 0.25);
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+    display: flex;
+    flex-direction: column;
+}
+.cart-drawer.cart-drawer-open .cart-drawer-backdrop {
+    opacity: 1;
+}
+.cart-drawer.cart-drawer-open .cart-drawer-panel {
+    transform: translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+    .cart-drawer-backdrop,
+    .cart-drawer-panel {
+        transition: none;
+    }
+}
+body.cart-drawer-lock {
+    overflow: hidden;
+}
+.cart-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+}
+.cart-drawer-title {
+    margin: 0;
+    font-size: 1.1rem;
+}
+.cart-drawer-close {
+    border: none;
+    background: none;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--muted-strong);
+    padding: 4px 8px;
+}
+.cart-drawer-body {
+    padding: 16px 20px 20px;
+    overflow-y: auto;
+}
+.cart-drawer-lines {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+.cart-drawer-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+.cart-drawer-line-main {
+    min-width: 0;
+}
+.cart-drawer-line-name {
+    margin: 0 0 2px;
+    font-weight: 600;
+}
+.cart-drawer-line-name a {
+    color: var(--ink);
+    text-decoration: none;
+}
+.cart-drawer-line-variant {
+    margin: 0 0 2px;
+    font-size: 13px;
+    color: var(--muted-strong);
+}
+.cart-drawer-line-unit {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted-strong);
+}
+.cart-drawer-line-note {
+    margin: 4px 0 0;
+    font-size: 13px;
+}
+.cart-drawer-line-side {
+    text-align: right;
+    flex-shrink: 0;
+}
+.cart-drawer-line-qty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+}
+.cart-drawer-line-total {
+    margin: 6px 0 0;
+    font-weight: 700;
+}
+.cart-drawer-remove {
+    margin-top: 6px;
+}
+.cart-drawer-totals {
+    margin-bottom: 16px;
+}
+.cart-drawer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.cart-drawer-actions .primary-button,
+.cart-drawer-actions .secondary-button {
+    text-align: center;
+}
+.cart-drawer-empty {
+    text-align: center;
+    padding: 24px 0;
 }
 .quick-add-content {
     display: flex;

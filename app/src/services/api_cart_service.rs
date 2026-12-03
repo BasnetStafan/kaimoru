@@ -44,33 +44,66 @@ impl From<sqlx::Error> for AddError {
     }
 }
 
+/// The theme API's cart answer: the shared cart view plus
+/// the free-shipping progress the compiled storefront's
+/// cart drawer renders. The progress numbers come out of
+/// the same totals call and the same fee settings as the
+/// cart itself, so the drawer can never disagree with the
+/// cart page about the threshold or what remains. The
+/// agent surfaces keep answering the bare [`ApiCart`] —
+/// this wrapper is the theme API family's own shape, and
+/// the SDK reads the cart fields by name, so the two extra
+/// fields are invisible to it.
+#[derive(serde::Serialize)]
+pub struct CartRender {
+    /// The cart itself, exactly as the agent surfaces see it.
+    #[serde(flatten)]
+    pub cart: ApiCart,
+    /// The shop's free-shipping threshold, in yen.
+    pub free_shipping_threshold_yen: i64,
+    /// Yen of purchasable subtotal still missing for free
+    /// shipping; 0 once shipping is free (the cart page's
+    /// own remaining figure).
+    pub free_shipping_remaining_yen: i64,
+}
+
 /// Renders the owner's cart through the cart page's own
 /// totals call, so the API and the page always agree.
 async fn view(pool: &PgPool, owner: &CartOwner) -> Result<ApiCart, AppError> {
+    Ok(render(pool, owner).await?.cart)
+}
+
+/// [`view`] plus the free-shipping progress, for the theme
+/// API's handlers.
+async fn render(pool: &PgPool, owner: &CartOwner) -> Result<CartRender, AppError> {
     let lines = cart_service::lines(pool, owner).await?;
     let tax = crate::services::tax_service::params_today_or_fallback(pool).await;
     let fees = crate::services::shop_settings_service::load(pool)
         .await
         .fee_settings();
     let totals = cart_service::totals(&lines, 0, 0, None, false, tax, fees);
-    Ok(ApiCart {
-        lines: lines
-            .iter()
-            .map(|line| ApiCartLine {
-                variant_id: line.variant_id,
-                product_id: line.product_id,
-                name: line.name.clone(),
-                variant_label: line.variant_label.clone(),
-                quantity: line.quantity,
-                unit_price_yen: line.unit_price_yen,
-                line_total_yen: line.line_total_yen(),
-                purchasable: line.purchasable(),
-            })
-            .collect(),
-        item_count: lines.iter().map(|line| i64::from(line.quantity)).sum(),
-        subtotal_yen: totals.subtotal_yen,
-        shipping_yen: totals.shipping_yen,
-        total_yen: totals.total_yen,
+    Ok(CartRender {
+        cart: ApiCart {
+            lines: lines
+                .iter()
+                .map(|line| ApiCartLine {
+                    variant_id: line.variant_id,
+                    product_id: line.product_id,
+                    name: line.name.clone(),
+                    variant_label: line.variant_label.clone(),
+                    quantity: line.quantity,
+                    unit_price_yen: line.unit_price_yen,
+                    line_total_yen: line.line_total_yen(),
+                    purchasable: line.purchasable(),
+                })
+                .collect(),
+            item_count: lines.iter().map(|line| i64::from(line.quantity)).sum(),
+            subtotal_yen: totals.subtotal_yen,
+            shipping_yen: totals.shipping_yen,
+            total_yen: totals.total_yen,
+        },
+        free_shipping_threshold_yen: fees.free_shipping_threshold_yen,
+        free_shipping_remaining_yen: totals.free_shipping_remaining_yen,
     })
 }
 
@@ -96,6 +129,19 @@ pub async fn read_cart(pool: &PgPool, session: &Session) -> Result<ApiCart, AppE
     view(pool, &owner).await
 }
 
+/// [`ensure_cart`] in the theme API's shape: the cart plus
+/// its free-shipping progress.
+pub async fn ensure_cart_render(pool: &PgPool, session: &Session) -> Result<CartRender, AppError> {
+    let owner = cart_service::owner_for(pool, session).await;
+    render(pool, &owner).await
+}
+
+/// [`read_cart`] in the theme API's shape.
+pub async fn read_cart_render(pool: &PgPool, session: &Session) -> Result<CartRender, AppError> {
+    let owner = cart_service::owner_for_read(pool, session).await;
+    render(pool, &owner).await
+}
+
 /// Adds units of one product (and combination, when the
 /// product has several) to the caller's cart, under the cart
 /// service's stock rules. The result is the cart read back
@@ -111,6 +157,21 @@ pub async fn add_item(
     // The pre-checks run before the owner is resolved on
     // purpose: resolving a guest owner mints a cart token,
     // and a refused add must not mint one.
+    check_add(pool, product_id, variant_id, quantity).await?;
+    let owner = cart_service::owner_for(pool, session).await;
+    Ok(apply_add(pool, &owner, product_id, variant_id, quantity)
+        .await?
+        .cart)
+}
+
+/// [`add_item`] in the theme API's shape.
+pub async fn add_item_render(
+    pool: &PgPool,
+    session: &Session,
+    product_id: i64,
+    variant_id: Option<i64>,
+    quantity: i32,
+) -> Result<CartRender, AddError> {
     check_add(pool, product_id, variant_id, quantity).await?;
     let owner = cart_service::owner_for(pool, session).await;
     apply_add(pool, &owner, product_id, variant_id, quantity).await
@@ -129,7 +190,9 @@ pub async fn add_item_for_owner(
     quantity: i32,
 ) -> Result<ApiCart, AddError> {
     check_add(pool, product_id, variant_id, quantity).await?;
-    apply_add(pool, owner, product_id, variant_id, quantity).await
+    Ok(apply_add(pool, owner, product_id, variant_id, quantity)
+        .await?
+        .cart)
 }
 
 /// The add path's public-catalog pre-checks, shared by both
@@ -171,9 +234,9 @@ async fn apply_add(
     product_id: i64,
     variant_id: Option<i64>,
     quantity: i32,
-) -> Result<ApiCart, AddError> {
+) -> Result<CartRender, AddError> {
     match cart_service::add_to_cart(pool, owner, product_id, variant_id, quantity).await? {
-        AddOutcome::Added(_) | AddOutcome::Capped(_) => Ok(view(pool, owner).await?),
+        AddOutcome::Added(_) | AddOutcome::Capped(_) => Ok(render(pool, owner).await?),
         AddOutcome::SoldOut => Err(AddError::SoldOut),
         // Unreachable after the pre-checks above; mapped to
         // the closest honest answer rather than a panic.
@@ -198,6 +261,17 @@ pub async fn update_item(
     quantity: i32,
 ) -> Result<ApiCart, AddError> {
     let owner = cart_service::owner_for_read(pool, session).await;
+    Ok(apply_update(pool, &owner, variant_id, quantity).await?.cart)
+}
+
+/// [`update_item`] in the theme API's shape.
+pub async fn update_item_render(
+    pool: &PgPool,
+    session: &Session,
+    variant_id: i64,
+    quantity: i32,
+) -> Result<CartRender, AddError> {
+    let owner = cart_service::owner_for_read(pool, session).await;
     apply_update(pool, &owner, variant_id, quantity).await
 }
 
@@ -208,7 +282,7 @@ pub async fn update_item_for_owner(
     variant_id: i64,
     quantity: i32,
 ) -> Result<ApiCart, AddError> {
-    apply_update(pool, owner, variant_id, quantity).await
+    Ok(apply_update(pool, owner, variant_id, quantity).await?.cart)
 }
 
 /// Removes one line from the caller's cart and returns the
@@ -222,6 +296,16 @@ pub async fn remove_item(
     variant_id: i64,
 ) -> Result<ApiCart, AddError> {
     let owner = cart_service::owner_for_read(pool, session).await;
+    Ok(apply_remove(pool, &owner, variant_id).await?.cart)
+}
+
+/// [`remove_item`] in the theme API's shape.
+pub async fn remove_item_render(
+    pool: &PgPool,
+    session: &Session,
+    variant_id: i64,
+) -> Result<CartRender, AddError> {
+    let owner = cart_service::owner_for_read(pool, session).await;
     apply_remove(pool, &owner, variant_id).await
 }
 
@@ -231,7 +315,7 @@ pub async fn remove_item_for_owner(
     owner: &CartOwner,
     variant_id: i64,
 ) -> Result<ApiCart, AddError> {
-    apply_remove(pool, owner, variant_id).await
+    Ok(apply_remove(pool, owner, variant_id).await?.cart)
 }
 
 /// The update path shared by both owner shapes: range and
@@ -243,7 +327,7 @@ async fn apply_update(
     owner: &CartOwner,
     variant_id: i64,
     quantity: i32,
-) -> Result<ApiCart, AddError> {
+) -> Result<CartRender, AddError> {
     if !(0..=999_999).contains(&quantity) {
         return Err(AddError::InvalidQuantity);
     }
@@ -258,7 +342,7 @@ async fn apply_update(
     } else {
         cart_service::update_quantity(pool, owner, variant_id, quantity).await?;
     }
-    Ok(view(pool, owner).await?)
+    Ok(render(pool, owner).await?)
 }
 
 /// The remove path shared by both owner shapes.
@@ -266,7 +350,37 @@ async fn apply_remove(
     pool: &PgPool,
     owner: &CartOwner,
     variant_id: i64,
-) -> Result<ApiCart, AddError> {
+) -> Result<CartRender, AddError> {
     cart_service::remove_line(pool, owner, variant_id).await?;
-    Ok(view(pool, owner).await?)
+    Ok(render(pool, owner).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ApiCart, CartRender};
+
+    #[test]
+    fn cart_render_serializes_cart_fields_and_shipping_progress() {
+        let render = CartRender {
+            cart: ApiCart {
+                lines: Vec::new(),
+                item_count: 2,
+                subtotal_yen: 3_000,
+                shipping_yen: 550,
+                total_yen: 3_550,
+            },
+            free_shipping_threshold_yen: 5_000,
+            free_shipping_remaining_yen: 2_000,
+        };
+        let json = serde_json::to_value(&render).expect("the render serializes");
+        // The cart's own fields stay at the top level (the
+        // SDK reads them by name) and the progress rides
+        // alongside, never nested.
+        assert_eq!(json["item_count"], 2);
+        assert_eq!(json["subtotal_yen"], 3_000);
+        assert_eq!(json["total_yen"], 3_550);
+        assert_eq!(json["free_shipping_threshold_yen"], 5_000);
+        assert_eq!(json["free_shipping_remaining_yen"], 2_000);
+        assert!(json.get("cart").is_none());
+    }
 }

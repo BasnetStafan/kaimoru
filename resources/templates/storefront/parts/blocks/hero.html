@@ -1,6 +1,6 @@
 {# Page builder hero block (CMS_SPEC §10). #}
 <section class="pb-block pb-hero">
-    {% if !image_path.is_empty() %}<img class="pb-hero-image" src="{{ image_path }}" alt="{{ headline }}" loading="lazy" decoding="async">{% endif %}
+    {% if !image_path.is_empty() %}<img class="pb-hero-image" src="{{ image_path }}"{% if let Some(srcset) = image_srcset() %} srcset="{{ srcset }}" sizes="(max-width: 1240px) 100vw, 1200px"{% endif %} alt="{{ headline }}" loading="lazy" decoding="async">{% endif %}
     <div class="pb-hero-text">
         <h2>{{ headline }}</h2>
         {% if !subtext.is_empty() %}<p>{{ subtext }}</p>{% endif %}

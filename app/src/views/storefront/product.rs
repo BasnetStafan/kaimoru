@@ -140,6 +140,17 @@ impl GalleryImage {
     pub fn medium(&self) -> String {
         crate::util::image_paths::medium_path(&self.original)
     }
+
+    /// The responsive `srcset` for this image (the
+    /// derivative pair at the configured caps); `None`
+    /// when no derivative applies.
+    pub fn srcset(&self) -> Option<String> {
+        crate::util::image_paths::srcset(
+            &self.original,
+            crate::config::CONFIG.image_thumb_max_px,
+            crate::config::CONFIG.image_medium_max_px,
+        )
+    }
 }
 
 /// Renders pages/products/detail.html.

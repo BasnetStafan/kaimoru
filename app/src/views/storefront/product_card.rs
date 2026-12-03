@@ -10,6 +10,21 @@ use crate::models::review::RatingAggregate;
 /// its computed review aggregate. The aggregate is attached by the
 /// controller in one grouped query for the whole list, never one
 /// query per card.
+/// A card's hover image: the card-sized derivative the
+/// template serves, plus the original it falls back to when
+/// the derivative is missing (the shared derivative-fallback
+/// listener swaps it in).
+pub struct CardHoverImage {
+    /// Card-sized derivative path.
+    pub thumb: String,
+    /// Original image path (the fallback).
+    pub original: String,
+    /// The responsive `srcset` for the image (the
+    /// derivative pair at the configured caps); `None`
+    /// when no derivative applies.
+    pub srcset: Option<String>,
+}
+
 pub struct ProductCard {
     /// The product on the card.
     pub product: Product,
@@ -21,6 +36,10 @@ pub struct ProductCard {
     /// Whether the viewer is a signed-in member: members get
     /// the toggle form, guests a login link.
     pub is_member: bool,
+    /// The product's second gallery image, crossfaded in on
+    /// hover-capable pointers; `None` for single-image
+    /// products, whose cards render exactly as before.
+    pub second_image: Option<CardHoverImage>,
     /// What the card's action area offers. Catalog pages always
     /// use the storefront behaviour; the shopping agent's result
     /// cards override it, because their picks are already cart

@@ -69,6 +69,36 @@
             <span class="field-error">{{ message }}</span>
             {% endif %}
         </label>
+        <label>ペーパーカラー（背景） <span class="badge-optional">任意</span>
+            <span class="theme-accent-row">
+                <input type="text" name="theme_paper" value="{{ values.theme_paper }}" maxlength="7" placeholder="#FAF8F4" spellcheck="false">
+                <span class="theme-swatch" style="background: {% if values.theme_paper.is_empty() %}#FAF8F4{% else %}{{ values.theme_paper }}{% endif %}"></span>
+            </span>
+            <span class="admin-field-help">ページ全体の背景色です。#RRGGBB の形式で入力してください。空欄にすると初期値（#FAF8F4）に戻ります。</span>
+            {% if let Some(message) = paper_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>インクカラー（文字） <span class="badge-optional">任意</span>
+            <span class="theme-accent-row">
+                <input type="text" name="theme_ink" value="{{ values.theme_ink }}" maxlength="7" placeholder="#232825" spellcheck="false">
+                <span class="theme-swatch" style="background: {% if values.theme_ink.is_empty() %}#232825{% else %}{{ values.theme_ink }}{% endif %}"></span>
+            </span>
+            <span class="admin-field-help">文字の基本色です。#RRGGBB の形式で入力してください。空欄にすると初期値（#232825）に戻ります。</span>
+            {% if let Some(message) = ink_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
+        <label>サーフェスカラー（カード背景） <span class="badge-optional">任意</span>
+            <span class="theme-accent-row">
+                <input type="text" name="theme_surface" value="{{ values.theme_surface }}" maxlength="7" placeholder="#FFFFFF" spellcheck="false">
+                <span class="theme-swatch" style="background: {% if values.theme_surface.is_empty() %}#FFFFFF{% else %}{{ values.theme_surface }}{% endif %}"></span>
+            </span>
+            <span class="admin-field-help">カードやパネルの背景色です。#RRGGBB の形式で入力してください。空欄にすると初期値（#FFFFFF）に戻ります。</span>
+            {% if let Some(message) = surface_error %}
+            <span class="field-error">{{ message }}</span>
+            {% endif %}
+        </label>
         <label>フォント <span class="badge-required">必須</span>
             <select name="theme_font" aria-required="true">
                 <option value="noto"{% if values.theme_font == "noto" %} selected{% endif %}>標準（ゴシック）</option>

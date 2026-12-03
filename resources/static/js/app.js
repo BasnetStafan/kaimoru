@@ -631,6 +631,434 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
+    // Cart drawer: the slide-out cart in the layout's shell,
+    // filled from the theme API's session cart — the same
+    // cart the cart page shows, through the same service, so
+    // the lines, totals and free-shipping progress can never
+    // disagree with it. A successful add opens the drawer
+    // (the hook below watches the header badge the add's
+    // out-of-band answer rewrites); the header cart link
+    // opens it too. The /cart page stays the full view, and
+    // without JavaScript none of this exists: adds answer
+    // with the toast and badge, and the cart link navigates.
+    var cartDrawer = document.querySelector("[data-cart-drawer]");
+    if (cartDrawer) {
+        var drawerBody = cartDrawer.querySelector("[data-cart-drawer-body]");
+        var drawerOpen = false;
+        var drawerHideTimer = null;
+        var drawerReturnFocus = null;
+
+        // The drawer's price format: the server's own
+        // (pricing::display_price with the configured yen
+        // sign), grouped the same way the theme SDK groups.
+        function drawerYen(yen) {
+            return "￥" + String(yen).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        function drawerBadge() {
+            return document.getElementById("cart-count");
+        }
+        function drawerBadgeCount() {
+            var badge = drawerBadge();
+            return badge ? parseInt(badge.textContent, 10) || 0 : 0;
+        }
+        function syncDrawerBadge(count) {
+            var badge = drawerBadge();
+            if (!badge) {
+                return;
+            }
+            badge.textContent = String(count);
+            badge.hidden = count === 0;
+        }
+
+        function drawerRequest(path, body) {
+            var options = { headers: {} };
+            if (body) {
+                options.method = "POST";
+                options.headers["Content-Type"] = "application/json";
+                options.body = JSON.stringify(body);
+            }
+            return fetch(path, options).then(function (res) {
+                if (!res.ok) {
+                    throw new Error("cart request failed: " + res.status);
+                }
+                return res.json();
+            });
+        }
+
+        function el(tag, className, text) {
+            var node = document.createElement(tag);
+            if (className) {
+                node.className = className;
+            }
+            if (text !== undefined) {
+                node.textContent = text;
+            }
+            return node;
+        }
+
+        // The free-shipping block, mirroring the cart page's
+        // own markup and wording (parts/cart_main.html): the
+        // numbers are the API answer's, computed by the cart
+        // page's totals call, so the two can only agree.
+        function drawerShipProgress(data) {
+            var wrap = el("div", "ship-progress");
+            if (data.free_shipping_remaining_yen > 0) {
+                var message = el("p", "ship-message");
+                message.appendChild(document.createTextNode("あと"));
+                message.appendChild(
+                    el("strong", "", drawerYen(data.free_shipping_remaining_yen))
+                );
+                message.appendChild(
+                    document.createTextNode("で送料無料になります")
+                );
+                wrap.appendChild(message);
+                var percent =
+                    data.free_shipping_threshold_yen <= 0
+                        ? 100
+                        : Math.min(
+                              100,
+                              Math.floor(
+                                  (data.subtotal_yen * 100) /
+                                      data.free_shipping_threshold_yen
+                              )
+                          );
+                var bar = el("div", "ship-bar");
+                var fill = el("span");
+                fill.style.width = percent + "%";
+                bar.appendChild(fill);
+                wrap.appendChild(bar);
+            } else {
+                wrap.appendChild(
+                    el("p", "ship-message ship-free", "送料無料が適用されています")
+                );
+                var fullBar = el("div", "ship-bar");
+                var fullFill = el("span");
+                fullFill.style.width = "100%";
+                fullBar.appendChild(fullFill);
+                wrap.appendChild(fullBar);
+            }
+            return wrap;
+        }
+
+        function drawerLine(item) {
+            var li = el("li", "cart-drawer-line");
+            var main = el("div", "cart-drawer-line-main");
+            var name = el("p", "cart-drawer-line-name");
+            var link = el("a", "", item.name);
+            link.href = "/products/" + item.product_id;
+            name.appendChild(link);
+            main.appendChild(name);
+            if (item.variant_label) {
+                main.appendChild(el("p", "cart-drawer-line-variant", item.variant_label));
+            }
+            main.appendChild(
+                el("p", "cart-drawer-line-unit", drawerYen(item.unit_price_yen) + "(税込)")
+            );
+            if (!item.purchasable) {
+                main.appendChild(
+                    el("p", "cart-drawer-line-note field-error", "購入できない商品です。削除してください。")
+                );
+            }
+            li.appendChild(main);
+
+            var side = el("div", "cart-drawer-line-side");
+            var qty = el("div", "cart-drawer-line-qty");
+            var dec = el("button", "stepper-button", "−");
+            dec.type = "button";
+            dec.setAttribute("data-action", "dec");
+            dec.setAttribute("data-variant", String(item.variant_id));
+            dec.setAttribute("data-qty", String(item.quantity));
+            dec.setAttribute("aria-label", "数量を減らす");
+            if (item.quantity <= 1 || !item.purchasable) {
+                dec.disabled = true;
+            }
+            qty.appendChild(dec);
+            qty.appendChild(el("span", "qty-value", String(item.quantity)));
+            var inc = el("button", "stepper-button", "＋");
+            inc.type = "button";
+            inc.setAttribute("data-action", "inc");
+            inc.setAttribute("data-variant", String(item.variant_id));
+            inc.setAttribute("data-qty", String(item.quantity));
+            inc.setAttribute("aria-label", "数量を増やす");
+            if (!item.purchasable) {
+                inc.disabled = true;
+            }
+            qty.appendChild(inc);
+            side.appendChild(qty);
+            var remove = el("button", "text-button cart-drawer-remove", "削除");
+            remove.type = "button";
+            remove.setAttribute("data-action", "remove");
+            remove.setAttribute("data-variant", String(item.variant_id));
+            side.appendChild(remove);
+            side.appendChild(
+                el("p", "cart-drawer-line-total", drawerYen(item.line_total_yen))
+            );
+            li.appendChild(side);
+            return li;
+        }
+
+        function renderDrawer(data) {
+            syncDrawerBadge(data.item_count);
+            drawerBody.replaceChildren();
+            if (!data.lines || data.lines.length === 0) {
+                var empty = el("div", "cart-drawer-empty");
+                empty.appendChild(el("p", "", "カートに商品がありません"));
+                var keep = el("button", "secondary-button", "買い物を続ける");
+                keep.type = "button";
+                keep.setAttribute("data-cart-drawer-close", "");
+                empty.appendChild(keep);
+                drawerBody.appendChild(empty);
+                return;
+            }
+            if (data.subtotal_yen > 0) {
+                drawerBody.appendChild(drawerShipProgress(data));
+            }
+            var list = el("ul", "cart-drawer-lines");
+            data.lines.forEach(function (item) {
+                list.appendChild(drawerLine(item));
+            });
+            drawerBody.appendChild(list);
+            var totals = el("dl", "totals-list cart-drawer-totals");
+            function row(label, value, grand) {
+                var div = el("div", grand ? "totals-grand" : "");
+                div.appendChild(el("dt", "", label));
+                div.appendChild(el("dd", "", value));
+                return div;
+            }
+            totals.appendChild(row("商品合計", drawerYen(data.subtotal_yen), false));
+            totals.appendChild(
+                row(
+                    "送料",
+                    drawerYen(data.shipping_yen) +
+                        (data.shipping_yen === 0 ? "（無料）" : ""),
+                    false
+                )
+            );
+            totals.appendChild(row("合計", drawerYen(data.total_yen), true));
+            drawerBody.appendChild(totals);
+            var actions = el("div", "cart-drawer-actions");
+            var hasPurchasable = data.lines.some(function (item) {
+                return item.purchasable;
+            });
+            if (hasPurchasable) {
+                var checkout = el("a", "primary-button", "レジに進む");
+                checkout.href = "/checkout";
+                actions.appendChild(checkout);
+            } else {
+                var disabled = el("button", "primary-button", "レジに進む");
+                disabled.type = "button";
+                disabled.disabled = true;
+                actions.appendChild(disabled);
+            }
+            var viewCart = el("a", "secondary-button", "カートを見る");
+            viewCart.href = "/cart";
+            actions.appendChild(viewCart);
+            drawerBody.appendChild(actions);
+        }
+
+        function refreshDrawer() {
+            return drawerRequest("/api/v1/cart")
+                .then(renderDrawer)
+                .catch(function () {
+                    // A failed read leaves the last render (or
+                    // the empty shell) in place; the cart page
+                    // remains one tap away in the header.
+                });
+        }
+
+        // One mutation at a time, like the theme SDK's
+        // drawer: every button in the body disables while
+        // the write runs, and the answer re-renders the
+        // whole body, so the panel can never show a state
+        // the server did not compute.
+        function drawerMutate(promise) {
+            drawerBody.querySelectorAll("button").forEach(function (b) {
+                b.disabled = true;
+            });
+            promise
+                .then(renderDrawer)
+                .catch(function () {
+                    refreshDrawer();
+                });
+        }
+
+        drawerBody.addEventListener("click", function (event) {
+            var target = event.target.closest("[data-action]");
+            if (!target || target.disabled) {
+                return;
+            }
+            var variantId = parseInt(target.getAttribute("data-variant"), 10);
+            var action = target.getAttribute("data-action");
+            if (action === "remove") {
+                drawerMutate(
+                    drawerRequest("/api/v1/cart/items/remove", { variant_id: variantId })
+                );
+            } else if (action === "inc" || action === "dec") {
+                var qty = parseInt(target.getAttribute("data-qty"), 10);
+                var next = action === "inc" ? qty + 1 : qty - 1;
+                if (next >= 1) {
+                    drawerMutate(
+                        drawerRequest("/api/v1/cart/items/update", {
+                            variant_id: variantId,
+                            quantity: next,
+                        })
+                    );
+                }
+            }
+        });
+
+        function openCartDrawer(preferredFocus) {
+            if (drawerHideTimer) {
+                clearTimeout(drawerHideTimer);
+                drawerHideTimer = null;
+            }
+            if (!drawerOpen) {
+                // The add path passes the clicked button in:
+                // by the time the answer lands, the request's
+                // own in-flight state has already blurred it,
+                // so the element has to be captured before the
+                // request, not here.
+                drawerReturnFocus = preferredFocus || document.activeElement;
+            }
+            drawerOpen = true;
+            cartDrawer.hidden = false;
+            // The next frame lets the slide transition run
+            // from the hidden state instead of snapping.
+            requestAnimationFrame(function () {
+                cartDrawer.classList.add("cart-drawer-open");
+            });
+            document.body.classList.add("cart-drawer-lock");
+            refreshDrawer();
+            var close = cartDrawer.querySelector(".cart-drawer-close");
+            if (close) {
+                close.focus();
+            }
+        }
+
+        function closeCartDrawer() {
+            if (!drawerOpen) {
+                return;
+            }
+            drawerOpen = false;
+            cartDrawer.classList.remove("cart-drawer-open");
+            document.body.classList.remove("cart-drawer-lock");
+            drawerHideTimer = setTimeout(function () {
+                if (!drawerOpen) {
+                    cartDrawer.hidden = true;
+                }
+            }, 300);
+            // The opener may be gone or hidden by now (the
+            // quick-add modal's button, once the modal has
+            // closed): then the header cart link takes the
+            // focus — the shopper's way back to this cart.
+            var target = drawerReturnFocus;
+            if (
+                !target ||
+                !target.isConnected ||
+                target.offsetParent === null
+            ) {
+                target = document.querySelector('.site-header a[href="/cart"]');
+            }
+            if (target && target.focus) {
+                target.focus();
+            }
+        }
+
+        document.addEventListener("click", function (event) {
+            if (event.target.closest("[data-cart-drawer-close]")) {
+                closeCartDrawer();
+                return;
+            }
+            // The header cart link opens the drawer instead
+            // of navigating — except on the cart page itself,
+            // where the shopper is already looking at the
+            // full view. Without JavaScript the link is a
+            // plain navigation, as always.
+            var cartLink = event.target.closest('.site-header a[href="/cart"]');
+            if (cartLink && window.location.pathname !== "/cart") {
+                event.preventDefault();
+                openCartDrawer();
+            }
+        });
+        document.addEventListener("keydown", function (event) {
+            if (!drawerOpen) {
+                return;
+            }
+            if (event.key === "Escape") {
+                closeCartDrawer();
+                return;
+            }
+            // Focus stays inside the panel while it is open:
+            // Tab cycles its focusable elements.
+            if (event.key === "Tab") {
+                var focusables = Array.prototype.slice.call(
+                    cartDrawer.querySelectorAll(
+                        'a[href], button:not([disabled])'
+                    )
+                ).filter(function (node) {
+                    return node.offsetParent !== null;
+                });
+                if (focusables.length === 0) {
+                    return;
+                }
+                var first = focusables[0];
+                var last = focusables[focusables.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+
+        // Opening on add: the add endpoints answer out-of-band
+        // (toast + badge), so the script watches the badge the
+        // answer rewrites. A count that rose means units
+        // landed (a capped add included); a sold-out or failed
+        // add leaves the count alone and never opens. The
+        // quick-add modal closes itself first (its own 700 ms
+        // timer), so a quick add opens the drawer just after.
+        var drawerAddPending = null;
+        document.addEventListener("htmx:beforeRequest", function (event) {
+            var path =
+                event.detail.pathInfo && event.detail.pathInfo.requestPath;
+            if (path === "/cart/items") {
+                var elt = event.detail.elt;
+                drawerAddPending = {
+                    before: drawerBadgeCount(),
+                    quickAdd: !!(
+                        elt &&
+                        elt.hasAttribute &&
+                        elt.hasAttribute("data-quick-add-form")
+                    ),
+                    returnFocus: document.activeElement,
+                };
+            }
+        });
+        document.addEventListener("htmx:afterRequest", function (event) {
+            var path =
+                event.detail.pathInfo && event.detail.pathInfo.requestPath;
+            if (path !== "/cart/items" || !drawerAddPending) {
+                return;
+            }
+            var pending = drawerAddPending;
+            drawerAddPending = null;
+            if (!event.detail.successful || drawerBadgeCount() <= pending.before) {
+                return;
+            }
+            if (pending.quickAdd) {
+                setTimeout(function () {
+                    openCartDrawer(pending.returnFocus);
+                }, 750);
+            } else {
+                openCartDrawer(pending.returnFocus);
+            }
+        });
+    }
+
     // Checkout coupon dropdown: choosing a held coupon
     // applies it at once. requestSubmit names the apply
     // button as the submitter, so its intent value reaches
@@ -1111,6 +1539,15 @@ document.addEventListener("DOMContentLoaded", function () {
     thumbs.forEach(function (thumb) {
         thumb.addEventListener("click", function () {
             main.src = thumb.getAttribute("data-full");
+            // The srcset follows the swap: left pointing at
+            // the first image's candidates, it would let the
+            // browser override the new src with the old
+            // image's derivative.
+            if (thumb.hasAttribute("data-full-srcset")) {
+                main.srcset = thumb.getAttribute("data-full-srcset");
+            } else {
+                main.removeAttribute("srcset");
+            }
             main.setAttribute(
                 "data-fallback-src",
                 thumb.getAttribute("data-full-fallback")

@@ -1,7 +1,10 @@
-{% if !names.is_empty() %}
+{% if !names.is_empty() || !products.is_empty() %}
 <ul class="suggest-list" id="search-suggest-list" role="listbox">
     {% for name in names %}
         <li role="presentation"><a role="option" aria-selected="false" href="/search?q={{ name|urlencode }}">{{ name }}</a></li>
+    {% endfor %}
+    {% for product in products %}
+        <li role="presentation"><a role="option" aria-selected="false" class="suggest-product" href="/products/{{ product.id }}"><img class="suggest-product-thumb" src="{{ product.thumb_path }}" alt="" loading="lazy"><span class="suggest-product-main"><span class="suggest-product-name">{{ product.name }}</span><span class="suggest-product-price">{% if let Some(regular) = product.regular_price_label %}<span class="regular-price">{{ regular }}</span> {% endif %}{{ product.price_label }}(税込){% if product.sold_out %} <span class="badge state">売り切れ</span>{% endif %}</span></span></a></li>
     {% endfor %}
 </ul>
 {% endif %}

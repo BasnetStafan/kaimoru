@@ -1,5 +1,5 @@
 {# Page builder image block. #}
 <figure class="pb-block pb-image">
-    {% if !link_url.is_empty() %}<a href="{{ link_url }}">{% endif %}<img src="{{ image_path }}" alt="{{ alt }}" loading="lazy" decoding="async">{% if !link_url.is_empty() %}</a>{% endif %}
+    {% if !link_url.is_empty() %}<a href="{{ link_url }}">{% endif %}<img src="{{ image_path }}"{% if let Some(srcset) = image_srcset() %} srcset="{{ srcset }}" sizes="(max-width: 1240px) 100vw, 1200px"{% endif %} alt="{{ alt }}" loading="lazy" decoding="async">{% if !link_url.is_empty() %}</a>{% endif %}
     {% if !caption.is_empty() %}<figcaption>{{ caption }}</figcaption>{% endif %}
 </figure>

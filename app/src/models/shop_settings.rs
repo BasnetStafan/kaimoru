@@ -93,6 +93,18 @@ pub struct ShopSettings {
     /// the named storefront design the CSS layer applies
     /// under the knobs (MERCHANT_FEATURES_SPEC section 9).
     pub theme_preset: String,
+    /// Theme paper colour: a `#RRGGBB` hex the
+    /// storefront's `--paper` token takes (the page
+    /// background); empty = the built-in paper.
+    pub theme_paper: String,
+    /// Theme ink colour: a `#RRGGBB` hex the `--ink`
+    /// token takes (the base text colour); empty = the
+    /// built-in ink.
+    pub theme_ink: String,
+    /// Theme surface colour: a `#RRGGBB` hex the
+    /// `--surface` token takes (cards and panels);
+    /// empty = the built-in surface.
+    pub theme_surface: String,
     /// The content page the storefront homepage renders
     /// (CMS_SPEC §10); `None` keeps the built-in default
     /// homepage. Only a published standard-layout page
@@ -287,6 +299,9 @@ impl ShopSettings {
             theme_button_radius: "rounded".to_string(),
             theme_content_width: "standard".to_string(),
             theme_preset: "default".to_string(),
+            theme_paper: String::new(),
+            theme_ink: String::new(),
+            theme_surface: String::new(),
             homepage_page_id: None,
             rank_bronze_threshold_yen:
                 crate::models::member_rank::BRONZE_THRESHOLD_DEFAULT_YEN,
@@ -310,6 +325,9 @@ impl ShopSettings {
             button_radius: self.theme_button_radius.clone(),
             content_width: self.theme_content_width.clone(),
             preset: self.theme_preset.clone(),
+            paper: self.theme_paper.clone(),
+            ink: self.theme_ink.clone(),
+            surface: self.theme_surface.clone(),
         }
     }
 
@@ -424,10 +442,10 @@ impl ShopSettings {
 
 /// The theme values the storefront consumes, lifted
 /// out of the settings row (the `FeeSettings` pattern):
-/// a preset key plus four appearance knobs — accent
-/// colour, font stack, button radius, content width —
-/// each with a built-in default the override CSS stays
-/// silent about.
+/// a preset key plus the appearance knobs — accent,
+/// paper, ink and surface colours, font stack, button
+/// radius, content width — each with a built-in default
+/// the override CSS stays silent about.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThemeSettings {
     /// Accent colour as stored: a `#RRGGBB` hex, or
@@ -440,9 +458,18 @@ pub struct ThemeSettings {
     /// Content width key: `narrow`, `standard` or `wide`.
     pub content_width: String,
     /// Theme preset key: `default`, `bold`, `minimal` or
-    /// `soft`. The preset is the base look; the four knobs
+    /// `soft`. The preset is the base look; the knobs
     /// above fine-tune on top of it.
     pub preset: String,
+    /// Paper colour as stored: a `#RRGGBB` hex, or empty
+    /// for the built-in paper.
+    pub paper: String,
+    /// Ink colour as stored: a `#RRGGBB` hex, or empty
+    /// for the built-in ink.
+    pub ink: String,
+    /// Surface colour as stored: a `#RRGGBB` hex, or
+    /// empty for the built-in surface.
+    pub surface: String,
 }
 
 /// The closed set of theme preset keys the admin form may
@@ -470,6 +497,9 @@ impl ThemeSettings {
             button_radius: "rounded".to_string(),
             content_width: "standard".to_string(),
             preset: "default".to_string(),
+            paper: String::new(),
+            ink: String::new(),
+            surface: String::new(),
         }
     }
 
@@ -522,6 +552,22 @@ impl ThemeSettings {
                 "--accent:{accent};--accent-dark:color-mix(in srgb,{accent} 55%,#000);--accent-tint:color-mix(in srgb,{accent} 12%,#fff);--focus-ring:0 0 0 3px color-mix(in srgb,{accent} 15%,transparent);"
             ));
         }
+        // The base colours ride the same knob block, so a
+        // set knob wins over a preset that names the token
+        // (the soft preset's paper, the bold preset's ink)
+        // exactly as the accent knob does. Each is emitted
+        // only when it carries a validated hex — an unset
+        // knob stays silent and the built-in (or preset)
+        // value stands.
+        if is_valid_accent(&self.paper) {
+            vars.push_str(&format!("--paper:{};", self.paper));
+        }
+        if is_valid_accent(&self.ink) {
+            vars.push_str(&format!("--ink:{};", self.ink));
+        }
+        if is_valid_accent(&self.surface) {
+            vars.push_str(&format!("--surface:{};", self.surface));
+        }
         if let Some(stack) = self.font_stack() {
             vars.push_str(&format!("--font-body:{stack};"));
         }
@@ -573,6 +619,37 @@ const SOFT_PRESET_CSS: &str = ":root{--accent:#C4557B;--accent-dark:color-mix(in
 #[cfg(test)]
 mod theme_tests {
     use super::*;
+
+    #[test]
+    fn base_colour_knobs_emit_only_when_set() {
+        // Unset knobs emit nothing: the default look's
+        // byte-identical property covers the new tokens.
+        let theme = ThemeSettings::fallback();
+        assert_eq!(theme.override_css(), "");
+        // Set knobs emit their tokens inside the knob
+        // block, after any preset CSS, so they win over a
+        // preset naming the same token (soft's paper).
+        let mut theme = ThemeSettings::fallback();
+        theme.paper = "#101418".to_string();
+        theme.ink = "#E8E4DA".to_string();
+        theme.surface = "#1B2129".to_string();
+        assert_eq!(
+            theme.override_css(),
+            ":root{--paper:#101418;--ink:#E8E4DA;--surface:#1B2129;}"
+        );
+        theme.preset = "soft".to_string();
+        let css = theme.override_css();
+        let preset_at = css.find("--paper:#FDF9F3").expect("preset paper present");
+        let knob_at = css.find("--paper:#101418").expect("knob paper present");
+        assert!(
+            knob_at > preset_at,
+            "the knob block follows the preset: {css}"
+        );
+        // An invalid stored value never reaches the output.
+        let mut theme = ThemeSettings::fallback();
+        theme.paper = "red".to_string();
+        assert_eq!(theme.override_css(), "");
+    }
 
     #[test]
     fn default_preset_emits_nothing() {
