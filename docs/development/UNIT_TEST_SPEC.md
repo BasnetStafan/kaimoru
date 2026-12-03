@@ -26,7 +26,7 @@
 
 ## ケース一覧
 
-<!-- MAX_UT_ID: 460 -->
+<!-- MAX_UT_ID: 467 -->
 <!-- INVENTORY:BEGIN -->
 
 ### app / api::mcp
@@ -48,6 +48,13 @@
 | UT-309 | api::mcp::tools::tests::negative_price_is_refused | api::mcp::tools | （未記入） | （未記入） | Pass |
 | UT-310 | api::mcp::tools::tests::page_below_one_is_refused | api::mcp::tools | （未記入） | （未記入） | Pass |
 | UT-311 | api::mcp::tools::tests::unknown_sort_is_refused | api::mcp::tools | （未記入） | （未記入） | Pass |
+| UT-461 | api::rate_limit::tests::keys_have_independent_budgets | api::rate_limit | キー別予算の独立性 | あるキーのウィンドウ予算を使い切っても他のキーは拒否されないこと：上限1ではキーa・bがそれぞれ1回通り、その後aが拒否されること | Pass |
+| UT-462 | api::rate_limit::tests::window_allows_up_to_the_limit_then_refuses | api::rate_limit | ウィンドウ上限の強制 | 固定ウィンドウはキーごとに上限件数まで受け付け、同じウィンドウ内の次のリクエストを拒否すること | Pass |
+| UT-463 | api::rate_limit::tests::window_resets_after_the_span | api::rate_limit | ウィンドウのリセット | ウィンドウ期間が経過すると、同じキーが再び受け付けられること（予算は新しいウィンドウで再開する） | Pass |
+| UT-464 | api::v1::beacon::tests::beacon_accepts_a_full_report | api::v1::beacon | ビーコン報告の完全形式の検証 | message・theme_id・slot・path・stack を備えた報告が検証を通り、全フィールドがそのまま保持されること | Pass |
+| UT-465 | api::v1::beacon::tests::beacon_accepts_a_minimal_report | api::v1::beacon | ビーコン報告の最小形式の検証 | message のみの報告が検証を通り、任意の theme_id は None のままであること | Pass |
+| UT-466 | api::v1::beacon::tests::beacon_drops_a_report_without_a_message | api::v1::beacon | ビーコンのメッセージ必須条件 | message が欠落・空・文字列でない報告は破棄され、決してログに残らないこと | Pass |
+| UT-467 | api::v1::beacon::tests::beacon_drops_oversized_or_misshapen_fields | api::v1::beacon | ビーコンのフィールド上限と形式 | メッセージが上限を超える場合、パスがサイト相対でない場合、theme_id が数値でない場合は報告が破棄されること——ログ専用ビーコンがインジェクションやログ氾濫の経路にならないこと | Pass |
 | UT-322 | api::mcp::tools::tests::valid_draft_passes_and_trims | validate_draft | 正常系 | 完全な住所は通過し、前後の空白はトリムされ、空の建物名は空に畳まれること | Pass |
 
 ### app / api::stripe_webhook

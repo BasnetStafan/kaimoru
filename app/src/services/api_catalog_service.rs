@@ -43,6 +43,12 @@ async fn assemble(pool: &PgPool, products: &[Product]) -> Result<Vec<ApiProduct>
     let ids: Vec<i64> = products.iter().map(|p| p.id).collect();
     let ratings = review_repository::aggregate_for_products(pool, &ids).await?;
     let tags = tag_repository::tags_for_products(pool, &ids).await?;
+    // The points figure rides the same cached settings read
+    // every page render already makes; the formula is the
+    // compiled product page's own (internal themes design record Addendum A
+    // §A.3: the API carries the figure so no client ever
+    // re-derives it).
+    let points_cfg = shop_settings_service::load(pool).await.points_settings();
     Ok(products
         .iter()
         .map(|p| {
@@ -62,6 +68,15 @@ async fn assemble(pool: &PgPool, products: &[Product]) -> Result<Vec<ApiProduct>
                         .collect()
                 })
                 .unwrap_or_default();
+            let points_earn_per_unit = if points_cfg.enabled {
+                let pts = crate::services::point_service::earned_points(
+                    p.effective_price_yen(),
+                    p.points_earn_percent_or(points_cfg.earn_percent),
+                );
+                (pts > 0).then_some(pts)
+            } else {
+                None
+            };
             ApiProduct {
                 id: p.id,
                 name: p.name.clone(),
@@ -77,6 +92,18 @@ async fn assemble(pool: &PgPool, products: &[Product]) -> Result<Vec<ApiProduct>
                     name: p.category.clone(),
                 },
                 tags: product_tags,
+                image_url: p.medium_image_path(),
+                thumb_url: p.thumb_image_path(),
+                regular_price_yen: p.price_yen,
+                sale_percent_off: p.sale_percent_off(),
+                discount_percent: p.discount_percent,
+                is_new: p.is_new,
+                is_preorder: p.is_preorder,
+                track_stock: p.track_stock,
+                low_stock_threshold: p.low_stock_threshold(),
+                has_variants: p.has_variants,
+                tax_class_note: p.tax_class_note(),
+                points_earn_per_unit,
                 variants: None,
             }
         })
@@ -260,6 +287,28 @@ pub async fn list_categories(pool: &PgPool) -> Result<CategoryList, AppError> {
             })
             .collect(),
     })
+}
+
+/// Maps already-loaded public products to their API shape:
+/// the same assembly the catalog endpoints run, exposed for
+/// surfaces that resolve products their own way (the theme
+/// page-data embedding resolves the recently-viewed history
+/// through the session rail's loader, internal themes design record §A.5).
+pub async fn assemble_products(
+    pool: &PgPool,
+    products: &[Product],
+) -> Result<Vec<ApiProduct>, AppError> {
+    assemble(pool, products).await
+}
+
+/// The sales ranking (best sellers first, the compiled
+/// ranking's own order) as API products: the data behind
+/// the theme grid's `ranking` source. `count` is clamped
+/// to the API page size — a rail never shows more.
+pub async fn ranking_products(pool: &PgPool, count: i64) -> Result<Vec<ApiProduct>, AppError> {
+    let limit = count.clamp(1, CONFIG.api_per_page);
+    let products = product_repository::find_ranking(pool, limit).await?;
+    assemble(pool, &products).await
 }
 
 /// The store info machine clients introduce the shop with.

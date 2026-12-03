@@ -126,6 +126,46 @@ pub fn create_router(
         ))
         .layer(session_layer.clone());
 
+    // The theme API's read half (internal themes design record §4) is a
+    // sibling of the agent reads: no session stack, no
+    // CSRF layer, the maintenance gate and API logging —
+    // plus the per-IP read rate limit, which wraps the
+    // stack so an over-budget caller is refused before
+    // any handler work happens.
+    let v1_reads = crate::api::v1_reads_router()
+        .with_state(pool.clone())
+        .layer(axum::middleware::from_fn_with_state(
+            pool.clone(),
+            crate::middleware::maintenance::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            logging::Surface::Api,
+            logging::request_log,
+        ))
+        .layer(axum::middleware::from_fn(
+            crate::api::rate_limit::limit_reads,
+        ));
+
+    // The theme API's session half shares the member
+    // session like the agent cart API (no CSRF layer:
+    // JSON only, SameSite=Lax — §7.5), with the per-owner
+    // write rate limit inside the session layer, where
+    // the resolved session id keys the budget.
+    let v1_session = crate::api::v1_session_router()
+        .with_state(pool.clone())
+        .layer(axum::middleware::from_fn_with_state(
+            pool.clone(),
+            crate::middleware::maintenance::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            logging::Surface::Api,
+            logging::request_log,
+        ))
+        .layer(axum::middleware::from_fn(
+            crate::api::rate_limit::limit_session_writes,
+        ))
+        .layer(session_layer.clone());
+
     // The postal code lookup is public reference data with
     // no per-visitor state: like the agent reads it mounts
     // with no session stack and no CSRF layer, logged under
@@ -245,6 +285,8 @@ pub fn create_router(
         .merge(webhooks)
         .merge(agent_api)
         .merge(agent_cart)
+        .merge(v1_reads)
+        .merge(v1_session)
         .merge(postal_api)
         .merge(crawler_docs)
         .merge(mcp_api)

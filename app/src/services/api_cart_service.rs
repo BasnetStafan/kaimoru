@@ -180,3 +180,93 @@ async fn apply_add(
         AddOutcome::NotFound => Err(AddError::VariantNotFound),
     }
 }
+
+/// Sets one cart line's quantity for the caller's cart and
+/// returns the cart read back. The API's update semantics
+/// (internal themes design record §4.2): the quantity addresses the line by
+/// variant id, 0 removes the line, and a positive quantity
+/// is set through the cart service's own update — which
+/// clamps to the variant's stock, exactly as the compiled
+/// cart page's stepper does. (The compiled page never sends
+/// 0 — its stepper clamps at 1 and removal is its own
+/// action; 0-as-remove is the API layer's rule, recorded as
+/// the spec delta §4.2 asked the build to check.)
+pub async fn update_item(
+    pool: &PgPool,
+    session: &Session,
+    variant_id: i64,
+    quantity: i32,
+) -> Result<ApiCart, AddError> {
+    let owner = cart_service::owner_for_read(pool, session).await;
+    apply_update(pool, &owner, variant_id, quantity).await
+}
+
+/// [`update_item`] for an already-resolved owner.
+pub async fn update_item_for_owner(
+    pool: &PgPool,
+    owner: &CartOwner,
+    variant_id: i64,
+    quantity: i32,
+) -> Result<ApiCart, AddError> {
+    apply_update(pool, owner, variant_id, quantity).await
+}
+
+/// Removes one line from the caller's cart and returns the
+/// cart read back. Removal is idempotent: a variant that
+/// addresses no line (or no longer exists) leaves the cart
+/// untouched and still answers it — the compiled cart's
+/// remove behaves the same way.
+pub async fn remove_item(
+    pool: &PgPool,
+    session: &Session,
+    variant_id: i64,
+) -> Result<ApiCart, AddError> {
+    let owner = cart_service::owner_for_read(pool, session).await;
+    apply_remove(pool, &owner, variant_id).await
+}
+
+/// [`remove_item`] for an already-resolved owner.
+pub async fn remove_item_for_owner(
+    pool: &PgPool,
+    owner: &CartOwner,
+    variant_id: i64,
+) -> Result<ApiCart, AddError> {
+    apply_remove(pool, owner, variant_id).await
+}
+
+/// The update path shared by both owner shapes: range and
+/// existence checks first (a variant id that names nothing
+/// is the API's `variant_not_found`, mirroring the add
+/// path), then the cart service applies the change.
+async fn apply_update(
+    pool: &PgPool,
+    owner: &CartOwner,
+    variant_id: i64,
+    quantity: i32,
+) -> Result<ApiCart, AddError> {
+    if !(0..=999_999).contains(&quantity) {
+        return Err(AddError::InvalidQuantity);
+    }
+    if variant_repository::find_variant(pool, variant_id)
+        .await?
+        .is_none()
+    {
+        return Err(AddError::VariantNotFound);
+    }
+    if quantity == 0 {
+        cart_service::remove_line(pool, owner, variant_id).await?;
+    } else {
+        cart_service::update_quantity(pool, owner, variant_id, quantity).await?;
+    }
+    Ok(view(pool, owner).await?)
+}
+
+/// The remove path shared by both owner shapes.
+async fn apply_remove(
+    pool: &PgPool,
+    owner: &CartOwner,
+    variant_id: i64,
+) -> Result<ApiCart, AddError> {
+    cart_service::remove_line(pool, owner, variant_id).await?;
+    Ok(view(pool, owner).await?)
+}

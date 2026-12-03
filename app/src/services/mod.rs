@@ -56,6 +56,7 @@ pub mod sns_providers;
 pub mod sns_service;
 pub mod stripe_client;
 pub mod tax_service;
+pub mod theme_service;
 pub mod totp;
 pub mod totp_service;
 pub mod withdraw_service;

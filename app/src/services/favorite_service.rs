@@ -71,6 +71,15 @@ pub async fn favorite_id_set(
     }
 }
 
+/// The member's favourited product ids, newest mark first:
+/// the shape the theme API's wishlist read answers
+/// (internal themes design record Addendum A, SDK-9) — the visitor's own
+/// list, ids only, no product data resolved.
+pub async fn favorite_ids(pool: &PgPool, user_id: i64) -> Result<Vec<i64>, AppError> {
+    let marks = favorite_repository::list_for_user(pool, user_id).await?;
+    Ok(marks.iter().map(|mark| mark.product_id).collect())
+}
+
 /// The member's favourited products as card data, newest mark
 /// first. Marks on products that have left the public catalogue
 /// are skipped: their card would link to a page that no longer

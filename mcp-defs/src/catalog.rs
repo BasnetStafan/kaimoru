@@ -71,6 +71,51 @@ pub struct ApiProduct {
     pub category: ApiCategory,
     /// The product's tags from the controlled vocabulary.
     pub tags: Vec<ApiTag>,
+    /// Medium derivative path of the main image (the detail
+    /// view's size), e.g. `/static/images/uploads/…`. Added
+    /// for the theme API (internal themes design record §4.1): a theme
+    /// cannot render a catalogue without an image. Additive
+    /// on every surface that shares this DTO.
+    pub image_url: String,
+    /// Thumbnail derivative path of the main image (the
+    /// card size); the browser falls back to the original
+    /// when no derivative exists.
+    pub thumb_url: String,
+    /// The pre-sale price in integer yen, tax included;
+    /// equal to `price_yen` when no sale is in force. The
+    /// struck-through figure beside a sale price.
+    pub regular_price_yen: i64,
+    /// Whole percent off while a sale is in force
+    /// (the compiled card's `%OFF` badge figure); 0 when
+    /// no sale is in force.
+    pub sale_percent_off: i32,
+    /// The product's standing discount percent (the card's
+    /// other `%OFF` badge source); 0 when none.
+    pub discount_percent: i32,
+    /// Whether the product is flagged new (the card's
+    /// `NEW` badge).
+    pub is_new: bool,
+    /// Whether the product is a preorder (the card's
+    /// 予約受付中 badge).
+    pub is_preorder: bool,
+    /// Whether stock is tracked for this product (the
+    /// stock badge rules key off it).
+    pub track_stock: bool,
+    /// The low-stock threshold in units: at or below it
+    /// the card shows 残りわずか.
+    pub low_stock_threshold: i32,
+    /// Whether the product has combinations a buyer must
+    /// choose between; a theme renders a detail link
+    /// instead of an add button for these.
+    pub has_variants: bool,
+    /// The card's tax-class note (※軽減税率対象, 非課税,
+    /// 不課税…); null for the standard class.
+    pub tax_class_note: Option<String>,
+    /// Points one unit earns under the points programme,
+    /// computed exactly as the compiled product page
+    /// computes it; null while the programme is off or
+    /// the product earns nothing.
+    pub points_earn_per_unit: Option<i64>,
     /// The product's purchasable combinations. Present on the
     /// detail response only — the list stays a summary — so an
     /// agent chooses a combination from the detail it already

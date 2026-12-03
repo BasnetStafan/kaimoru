@@ -1,5 +1,6 @@
 //! Machine-facing endpoints that are not pages: the payment
-//! webhook receivers and the agent-readable API. These routers
+//! webhook receivers, the agent-readable API and the theme
+//! API (`/api/v1/*`). These routers
 //! carry no session stack and no CSRF layer — the webhook's
 //! caller authenticates by signature, and the agent API's read
 //! endpoints are public and hold no per-visitor state.
@@ -10,8 +11,10 @@ pub mod komoju_webhook;
 pub mod mail_tracking;
 pub mod mcp;
 pub mod postal_codes;
+pub mod rate_limit;
 pub mod stripe_webhook;
 pub mod ucp_profile;
+pub mod v1;
 
 use axum::Router;
 use sqlx::PgPool;
@@ -42,6 +45,23 @@ pub fn tracking_router() -> Router<PgPool> {
 /// call. Public reference data, no per-visitor state.
 pub fn postal_router() -> Router<PgPool> {
     Router::new().merge(postal_codes::router())
+}
+
+/// The theme API's read half (`/api/v1/*`, internal themes design record
+/// §4): public catalog reads, the active-theme descriptor
+/// and the error beacon. Mounted like the agent reads —
+/// no session stack, no CSRF layer — plus its per-IP
+/// rate-limit layer.
+pub fn v1_reads_router() -> Router<PgPool> {
+    Router::new().merge(v1::reads_router())
+}
+
+/// The theme API's session half: the visitor's cart and
+/// wishlist under `/api/v1/*`. Mounted like the agent
+/// cart API — the member session layer, no CSRF layer —
+/// plus the per-owner write rate limit.
+pub fn v1_session_router() -> Router<PgPool> {
+    Router::new().merge(v1::session_router())
 }
 
 /// The agent cart API. Unlike the read endpoints above it
