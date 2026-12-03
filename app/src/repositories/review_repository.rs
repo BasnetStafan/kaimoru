@@ -415,8 +415,9 @@ pub struct RecentReview {
 /// across the catalogue: the storefront's review
 /// visibility rule is `hidden_at IS NULL` (the same
 /// predicate `find_by_product` applies), joined to
-/// public products only — a review of an unpublished
-/// product never surfaces on a composed page. Every
+/// public products inside their publish window only —
+/// a review of an unpublished or out-of-window product
+/// never surfaces on a composed page. Every
 /// stored review is post-delivery by construction (the
 /// write path requires a delivered order), so no
 /// delivery filter belongs here.
@@ -424,15 +425,17 @@ pub async fn find_recent_public(
     pool: &PgPool,
     limit: i64,
 ) -> Result<Vec<RecentReview>, sqlx::Error> {
-    sqlx::query_as::<_, RecentReview>(
+    let sql = format!(
         "SELECT r.product_id AS product_id, p.name AS product_name, \
          r.rating AS rating, r.comment AS comment, \
          r.created_at AS created_at \
          FROM reviews r JOIN products p ON p.id = r.product_id \
-         WHERE r.hidden_at IS NULL AND p.status = 'public' \
+         WHERE r.hidden_at IS NULL AND p.status = 'public' AND {window} \
          ORDER BY r.created_at DESC, r.id DESC LIMIT $1",
-    )
-    .bind(limit)
-    .fetch_all(pool)
-    .await
+        window = super::PUBLISH_WINDOW_SQL,
+    );
+    sqlx::query_as::<_, RecentReview>(&sql)
+        .bind(limit)
+        .fetch_all(pool)
+        .await
 }

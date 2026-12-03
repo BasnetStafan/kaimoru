@@ -164,15 +164,32 @@ pub struct AdminLayout {
     /// admin pages, so the script ships nowhere else
     /// (the blocks.css conditional-loading pattern).
     pub theme_admin_js: bool,
+    /// Whether this page loads the product admin script
+    /// (`js/admin_products.js`): set only by the product
+    /// admin pages, on the same pattern as
+    /// `theme_admin_js`.
+    pub products_js: bool,
+    /// Whether this page loads the content admin script
+    /// (`js/admin_content.js`): set only by the content,
+    /// post, page-template, home-content and menu admin
+    /// pages, on the same pattern as `theme_admin_js`.
+    pub content_js: bool,
+    /// Whether this page loads the mail admin script
+    /// (`js/admin_mail.js`): set only by the mail admin
+    /// pages, on the same pattern as `theme_admin_js`.
+    pub mail_js: bool,
+    /// Whether this page loads the sales admin script
+    /// (`js/admin_sales.js`): set only by the coupon and
+    /// order admin pages, on the same pattern as
+    /// `theme_admin_js`.
+    pub sales_js: bool,
 }
 
 /// Builds the layout state for one admin page, taking the flash
 /// message out of the admin session so it shows exactly once.
 pub async fn layout_for(pool: &PgPool, admin: &AdminIdentity, session: &Session) -> AdminLayout {
     let flash = session.remove::<String>(SESSION_FLASH).await.ok().flatten();
-    let open_inquiries = crate::repositories::inquiry_repository::count_by_status(pool, "open")
-        .await
-        .unwrap_or(0);
+    let open_inquiries = crate::services::inquiry_service::open_count(pool).await;
     AdminLayout {
         admin_name: admin.display_name.clone(),
         flash,
@@ -186,6 +203,10 @@ pub async fn layout_for(pool: &PgPool, admin: &AdminIdentity, session: &Session)
         can_settings: admin.allows(AREA_SETTINGS),
         is_owner: admin.is_owner(),
         theme_admin_js: false,
+        products_js: false,
+        content_js: false,
+        mail_js: false,
+        sales_js: false,
     }
 }
 

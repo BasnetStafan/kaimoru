@@ -85,22 +85,15 @@ fn availability_label(track_stock: bool, allow_backorder: bool, stock: i32) -> &
     }
 }
 
-/// Flattens a product description to plain text for the
-/// feed: markup tags are dropped, whitespace runs
-/// collapse to single spaces, and the result is capped
-/// at `FEED_DESCRIPTION_MAX_CHARS` characters.
+/// Flattens a product description for the feed:
+/// whitespace runs collapse to single spaces, and the
+/// result is capped at `FEED_DESCRIPTION_MAX_CHARS`
+/// characters. Descriptions are stored and displayed
+/// as plain text, so nothing is stripped — a `<` in
+/// the text is text, and `render_item` XML-escapes
+/// every value on the way out.
 fn plain_text(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut in_tag = false;
-    for ch in raw.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
-        }
-    }
-    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed.chars().take(FEED_DESCRIPTION_MAX_CHARS).collect()
 }
 
@@ -175,11 +168,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plain_text_strips_markup_and_collapses_whitespace() {
+    fn plain_text_keeps_angle_brackets_and_collapses_whitespace() {
+        // Descriptions are plain text: a `<` is text, not
+        // a tag opener, and must reach the feed intact.
         assert_eq!(
-            plain_text("<p>Hello <b>world</b></p>\n  next   line"),
-            "Hello world next line"
+            plain_text("対応サイズは 10cm < 20cm です\n  次の   行"),
+            "対応サイズは 10cm < 20cm です 次の 行"
         );
+        assert_eq!(plain_text("<送料無料> 対象商品"), "<送料無料> 対象商品");
         assert_eq!(plain_text(""), "");
         assert_eq!(plain_text("plain"), "plain");
     }

@@ -30,14 +30,25 @@ pub enum SearchSort {
 
 impl SearchSort {
     /// The fixed ORDER BY fragment for this sort.
-    fn order_by(&self) -> &'static str {
+    /// The price sorts order by the effective price — the
+    /// same expression the price-range filter in this query
+    /// builds — so the list is sorted by the prices printed
+    /// on the cards, sale prices included.
+    fn order_by(&self) -> String {
         match self {
-            Self::Recommended => "products.display_order ASC, products.created_at DESC",
-            Self::Newest => "created_at DESC",
-            Self::PriceAsc => "price_yen ASC, products.id ASC",
-            Self::PriceDesc => "price_yen DESC, products.id ASC",
+            Self::Recommended => "products.display_order ASC, products.created_at DESC".to_string(),
+            Self::Newest => "created_at DESC".to_string(),
+            Self::PriceAsc => format!(
+                "({}) ASC, products.id ASC",
+                super::effective_price_for("products")
+            ),
+            Self::PriceDesc => format!(
+                "({}) DESC, products.id ASC",
+                super::effective_price_for("products")
+            ),
             Self::Rating => {
                 "r.avg_rating DESC NULLS LAST, COALESCE(s.sold, 0) DESC, products.id ASC"
+                    .to_string()
             }
         }
     }
@@ -250,7 +261,7 @@ pub async fn search(pool: &PgPool, args: SearchArgs<'_>) -> Result<SearchOutcome
          COALESCE((SELECT code FROM tax_classes WHERE id = products.tax_class_id), 'standard') AS tax_class_code, \
          COALESCE((SELECT name FROM tax_classes WHERE id = products.tax_class_id), '標準税率') AS tax_class_name, \
          {main_image_alt}, COUNT(*) OVER () AS total_count \
-         FROM products LEFT JOIN (SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id) s ON s.product_id = products.id LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r ON r.product_id = products.id {where_clause} ORDER BY {} LIMIT ${limit_pos} OFFSET ${offset_pos}",
+         FROM products LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s ON s.product_id = products.id LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r ON r.product_id = products.id {where_clause} ORDER BY {} LIMIT ${limit_pos} OFFSET ${offset_pos}",
         sort.order_by(),
     );
 
@@ -296,7 +307,7 @@ pub async fn suggest(pool: &PgPool, pattern: &str, limit: i64) -> Result<Vec<Str
         .execute(&mut *tx)
         .await?;
     let names = sqlx::query_scalar(
-        "SELECT name FROM products LEFT JOIN (SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id) s ON s.product_id = products.id WHERE status = 'public' AND (publish_starts_at IS NULL OR publish_starts_at <= now()) AND (publish_ends_at IS NULL OR publish_ends_at > now()) AND name ILIKE $1 ORDER BY COALESCE(s.sold, 0) DESC LIMIT $2",
+        "SELECT name FROM products LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s ON s.product_id = products.id WHERE status = 'public' AND (publish_starts_at IS NULL OR publish_starts_at <= now()) AND (publish_ends_at IS NULL OR publish_ends_at > now()) AND name ILIKE $1 ORDER BY COALESCE(s.sold, 0) DESC LIMIT $2",
     )
     .bind(pattern)
     .bind(limit)

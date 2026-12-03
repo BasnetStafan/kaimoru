@@ -13,8 +13,8 @@ use std::path::PathBuf;
 /// The derivative spec, matching the `config.toml`
 /// defaults (`image_thumb_max_px`, `image_medium_max_px`,
 /// `image_jpeg_quality`).
-const SPEC: app::services::admin::product_service::DerivativeSpec =
-    app::services::admin::product_service::DerivativeSpec {
+const SPEC: app::services::admin::image_service::DerivativeSpec =
+    app::services::admin::image_service::DerivativeSpec {
         thumb_max_px: 480,
         medium_max_px: 1024,
         jpeg_quality: 82,
@@ -72,8 +72,7 @@ fn main() {
                 continue;
             }
         };
-        match app::services::admin::product_service::generate_derivatives(&bytes, &dir, stem, &SPEC)
-        {
+        match app::services::admin::image_service::generate_derivatives(&bytes, &dir, stem, &SPEC) {
             Ok(()) => made += 1,
             Err(e) => {
                 eprintln!("{name}: {e}");

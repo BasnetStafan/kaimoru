@@ -139,9 +139,7 @@ pub async fn dashboard(
         orders_today,
         sales_today: pricing::display_price(sales),
         unshipped,
-        open_inquiries: crate::repositories::inquiry_repository::count_by_status(&pool, "open")
-            .await
-            .unwrap_or(0),
+        open_inquiries: crate::services::inquiry_service::open_count(&pool).await,
         low_stock_count: low_stock.len(),
         low_stock_default: crate::config::CONFIG.low_stock_default,
         latest: latest_rows,

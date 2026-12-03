@@ -13,7 +13,7 @@
 <section class="admin-section" aria-label="宛先">
 <h2 class="admin-h2">1. 宛先</h2>
 <label>宛先
-    <select name="segment_id">
+    <select name="segment_id" form="campaign-form">
         {% for o in segment_options %}
         <option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.name }}</option>
         {% endfor %}
@@ -27,7 +27,7 @@
 <h2 class="admin-h2">2. 内容</h2>
 <p class="admin-note">本文では <code>{name}</code>（会員の氏名）と <code>{unsubscribe_url}</code>（配信停止リンク）、商品ブロック <code>{{ "{{product:商品ID}}"}}</code> が使えます。商品ブロックは送信時に商品名・価格・画像へ置き換わります。HTMLは保存時にサニタイズされます。送信時には店舗名と配信停止リンクのフッターが自動で付きます。</p>
 
-<form method="post" action="{{ action}}" class="admin-form" data-unsaved-guard>
+<form method="post" action="{{ action}}" class="admin-form" id="campaign-form" data-unsaved-guard>
 <input type="hidden" name="form_ticket" value="{{ form_ticket }}">
 <label>テンプレート
 <div class="admin-combobox" data-combobox>

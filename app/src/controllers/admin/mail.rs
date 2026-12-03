@@ -112,7 +112,7 @@ pub async fn dashboard(
         }
     }
     render(MailDashboardView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: mail_layout(&pool, &admin, &session).await,
         nav: "mail",
         subscribers: data.subscribers,
         sent_this_month: data.sent_this_month,
@@ -139,7 +139,7 @@ pub async fn template_list(
     };
     let notifications = notification_rows(&pool).await;
     render(TemplateListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: mail_layout(&pool, &admin, &session).await,
         nav: "mail_templates",
         rows: templates.iter().map(template_row).collect(),
         notifications,
@@ -369,7 +369,7 @@ async fn template_form_response(
         })
     };
     render(TemplateFormView {
-        layout: layout_for(pool, admin, session).await,
+        layout: mail_layout(pool, admin, session).await,
         nav: "mail_templates",
         heading: if id.is_some() {
             "メールテンプレートを編集".to_string()
@@ -431,7 +431,7 @@ pub async fn campaign_list(
         })
         .collect();
     render(CampaignListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: mail_layout(&pool, &admin, &session).await,
         nav: "mail_campaigns",
         rows,
         page: Page::new(
@@ -850,7 +850,7 @@ async fn confirm_response(
         Err(e) => return db_error("mail campaigns", e),
     };
     render(CampaignConfirmView {
-        layout: layout_for(pool, admin, session).await,
+        layout: mail_layout(pool, admin, session).await,
         nav: "mail_campaigns",
         campaign_id: campaign.id,
         name: campaign.name.clone(),
@@ -990,7 +990,7 @@ async fn campaign_form_response(
         });
     }
     render(CampaignFormView {
-        layout: layout_for(pool, admin, session).await,
+        layout: mail_layout(pool, admin, session).await,
         nav: "mail_campaigns",
         heading: if id.is_some() {
             "メールキャンペーンを編集".to_string()
@@ -1315,7 +1315,7 @@ async fn notification_form_response(
     )
     .await;
     render(NotificationFormView {
-        layout: layout_for(pool, admin, session).await,
+        layout: mail_layout(pool, admin, session).await,
         nav: "mail_templates",
         key: def.key,
         name: def.name,
@@ -1433,7 +1433,7 @@ pub async fn scenario_list(
         });
     }
     render(ScenarioListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: mail_layout(&pool, &admin, &session).await,
         nav: "mail_scenarios",
         rows,
     })
@@ -1452,24 +1452,11 @@ pub async fn scenario_toggle(
     let Ok(id) = raw_id.parse::<i64>() else {
         return record_not_found(&pool, &admin, &session).await;
     };
-    let scenarios = match crate::repositories::scenario_repository::list_scenarios(&pool).await {
-        Ok(v) => v,
-        Err(e) => return db_error("mail scenarios", crate::error::AppError::Db(e)),
-    };
-    let Some(scenario) = scenarios.iter().find(|s| s.id == id) else {
-        return record_not_found(&pool, &admin, &session).await;
-    };
-    match crate::repositories::scenario_repository::set_scenario_enabled(
-        &pool,
-        id,
-        !scenario.enabled,
-    )
-    .await
-    {
-        Ok(()) => {
+    match admin_mail_service::toggle_scenario(&pool, id).await {
+        Ok(Some(was_enabled)) => {
             set_flash(
                 &session,
-                if scenario.enabled {
+                if was_enabled {
                     "シナリオを無効にしました"
                 } else {
                     "シナリオを有効にしました"
@@ -1478,6 +1465,19 @@ pub async fn scenario_toggle(
             .await;
             Redirect::to("/admin/mail/scenarios").into_response()
         }
-        Err(e) => db_error("mail scenarios", crate::error::AppError::Db(e)),
+        Ok(None) => record_not_found(&pool, &admin, &session).await,
+        Err(e) => db_error("mail scenarios", e),
     }
+}
+
+/// The layout with the mail admin script enabled:
+/// this surface is the one place `admin_mail.js` loads.
+async fn mail_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.mail_js = true;
+    layout
 }

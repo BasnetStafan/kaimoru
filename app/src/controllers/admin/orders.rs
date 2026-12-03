@@ -264,7 +264,7 @@ pub async fn list(
         ]),
     );
     render(OrderListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: sales_layout(&pool, &admin, &session).await,
         nav: "orders",
         return_url: base.clone(),
         chips,
@@ -441,7 +441,7 @@ async fn detail_response(
     // the payment block: a failed read degrades to empty.
     let (shipments, split_lines) = build_shipment_sections(pool, id, &order.status).await;
     render(OrderDetailView {
-        layout: layout_for(pool, admin, session).await,
+        layout: sales_layout(pool, admin, session).await,
         nav: "orders",
         placed: crate::models::jst::jst_long_datetime_label(order.created_at),
         status_label: admin_status_label(&order.status),
@@ -1110,7 +1110,7 @@ pub async fn bulk_preview(
         });
     }
     render(BulkConfirmView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: sales_layout(&pool, &admin, &session).await,
         nav: "orders",
         rows,
         applicable_count,
@@ -1305,7 +1305,7 @@ pub async fn tracking_import(
         Ok(report) => {
             let applied_count = report.applied_count();
             render(TrackingImportView {
-                layout: layout_for(&pool, &admin, &session).await,
+                layout: sales_layout(&pool, &admin, &session).await,
                 nav: "orders",
                 rows: report
                     .rows
@@ -1484,4 +1484,16 @@ async fn ship_shipment(
             detail_response(&pool, &admin, &session, id, Some(message)).await
         }
     }
+}
+
+/// The layout with the sales admin script enabled:
+/// this surface is the one place `admin_sales.js` loads.
+async fn sales_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.sales_js = true;
+    layout
 }

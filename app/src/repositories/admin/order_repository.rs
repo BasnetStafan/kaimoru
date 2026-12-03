@@ -6,6 +6,7 @@
 //! timezone. Status writes run inside the caller's transaction
 //! together with the stock restore and the audit row.
 
+use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
 use crate::error::AppError;
@@ -401,6 +402,48 @@ pub async fn order_line_quantities(
     .fetch_all(&mut **tx)
     .await
     .map_err(|e| AppError::db("order line quantities", e))
+}
+
+/// Reads the order's restock guard inside the caller's
+/// transaction, locking the order row: the outer `None`
+/// is a missing order, the inner one a restock not yet
+/// done.
+pub async fn stock_restocked_at_for_update(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    order_id: i64,
+) -> Result<Option<Option<DateTime<Utc>>>, AppError> {
+    sqlx::query_scalar("SELECT stock_restocked_at FROM orders WHERE id = $1 FOR UPDATE")
+        .bind(order_id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|e| AppError::db("read restock guard", e))
+}
+
+/// Whether the product tracks stock (untracked products
+/// never decremented, so they never restore).
+pub async fn product_track_stock(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    product_id: i64,
+) -> Result<bool, AppError> {
+    sqlx::query_scalar("SELECT track_stock FROM products WHERE id = $1")
+        .bind(product_id)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|e| AppError::db("read stock mode", e))
+}
+
+/// Stamps the order's restock guard inside the caller's
+/// transaction, closing the exactly-once restock.
+pub async fn mark_stock_restocked(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    order_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE orders SET stock_restocked_at = now() WHERE id = $1")
+        .bind(order_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| AppError::db("set restock guard", e))?;
+    Ok(())
 }
 
 /// Returns one line's quantity to its variant's stock inside

@@ -359,7 +359,7 @@ async fn form_view(
         Err(e) => return db_error("home content", e),
     };
     let mut view = HomeContentView::new(
-        layout_for(pool, admin, session).await,
+        content_layout(pool, admin, session).await,
         input,
         editors,
         options,
@@ -434,4 +434,16 @@ pub async fn update(
         }
         Err(e) => db_error("home content", e),
     }
+}
+
+/// The layout with the content admin script enabled:
+/// this surface is the one place `admin_content.js` loads.
+async fn content_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.content_js = true;
+    layout
 }

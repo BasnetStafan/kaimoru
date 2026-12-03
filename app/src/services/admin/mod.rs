@@ -15,6 +15,7 @@ pub mod customer_service;
 pub mod dashboard_service;
 pub mod holiday_service;
 pub mod home_content_service;
+pub mod image_service;
 pub mod mail_service;
 pub mod menu_service;
 pub mod notice_service;

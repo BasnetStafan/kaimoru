@@ -31,6 +31,7 @@ use crate::messages::{
 use crate::models::AdminIdentity;
 use crate::repositories::admin::product_repository;
 use crate::repositories::csv_import_batch_repository;
+use crate::services::admin::image_service;
 use crate::services::admin::product_csv_service;
 use crate::services::admin::product_service::{
     self, AxisFormInput, OptionFormInput, ProductFormInput,
@@ -49,7 +50,7 @@ use crate::views::admin::{Page, filter_query};
 const MAX_BULK_IDS: usize = 200;
 
 /// Body ceiling for the image upload route only: the 20 MB
-/// image cap (see `product_service::MAX_IMAGE_BYTES`)
+/// image cap (see `image_service::MAX_IMAGE_BYTES`)
 /// plus room for the multipart framing around the file.
 const UPLOAD_BODY_LIMIT: usize = 24 * 1024 * 1024;
 
@@ -216,7 +217,7 @@ pub async fn list(
         ])
     );
     render(ProductListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: products_layout(&pool, &admin, &session).await,
         nav: "products",
         tab: tab.to_string(),
         count_all,
@@ -619,7 +620,7 @@ pub async fn upload_image(
     let Some(bytes) = bytes else {
         return upload_error(StatusCode::BAD_REQUEST, IMAGE_FILE_REQUIRED_MESSAGE);
     };
-    match product_service::store_uploaded_image(&pool, admin.id, original_name.as_deref(), &bytes)
+    match image_service::store_uploaded_image(&pool, admin.id, original_name.as_deref(), &bytes)
         .await
     {
         Ok(choice) => (
@@ -627,10 +628,10 @@ pub async fn upload_image(
             Json(serde_json::json!({ "name": choice.filename, "url": choice.path })),
         )
             .into_response(),
-        Err(product_service::UploadError::Refused(message)) => {
+        Err(image_service::UploadError::Refused(message)) => {
             upload_error(StatusCode::BAD_REQUEST, &message)
         }
-        Err(product_service::UploadError::Internal) => upload_error(
+        Err(image_service::UploadError::Internal) => upload_error(
             StatusCode::INTERNAL_SERVER_ERROR,
             "アップロードに失敗しました。時間をおいてもう一度お試しください",
         ),
@@ -1020,7 +1021,7 @@ pub async fn stock_history(
         Err(e) => return db_error("products", e),
     };
     render(crate::views::admin::products::StockHistoryView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: products_layout(&pool, &admin, &session).await,
         nav: "products",
         product_id: product.id,
         product_name: product.name.clone(),
@@ -1259,7 +1260,7 @@ async fn form_response(
         expected: product
             .map(|p| p.updated_at.timestamp_micros().to_string())
             .unwrap_or_default(),
-        layout: layout_for(pool, admin, session).await,
+        layout: products_layout(pool, admin, session).await,
         nav: "products",
         heading: if product.is_some() {
             "商品を編集".to_string()
@@ -1503,7 +1504,7 @@ pub async fn csv_import_form(
     session: Session,
 ) -> Response {
     render(ProductCsvImportView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: products_layout(&pool, &admin, &session).await,
         nav: "products",
     })
 }
@@ -1566,7 +1567,7 @@ pub async fn csv_preview(
     };
     let report = BatchReport::from_json(&batch.report);
     render(ProductCsvPreviewView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: products_layout(&pool, &admin, &session).await,
         nav: "products",
         batch_id: batch.id,
         file_name: batch.file_name,
@@ -1616,4 +1617,16 @@ pub async fn csv_discard(
         Err(crate::error::AppError::NotFound) => record_not_found(&pool, &admin, &session).await,
         Err(e) => db_error("product csv discard", e),
     }
+}
+
+/// The layout with the product admin script enabled:
+/// this surface is the one place `admin_products.js` loads.
+async fn products_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.products_js = true;
+    layout
 }

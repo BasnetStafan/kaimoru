@@ -586,6 +586,7 @@ a.admin-stat-card:hover {
    stays visible until the script enhances the wrapper. */
 .admin-form label > .admin-combobox {
     flex: 1 1 100%;
+    min-width: 0;
 }
 
 .admin-filters .admin-combobox {
@@ -703,6 +704,9 @@ a.admin-stat-card:hover {
     grid-template-columns: 1fr 1fr;
     gap: 16px;
 }
+.admin-form-row > * {
+    min-width: 0;
+}
 
 .admin-check {
     flex-direction: row !important;
@@ -710,11 +714,17 @@ a.admin-stat-card:hover {
     gap: 8px !important;
 }
 
+.admin-form input[type="file"] {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .admin-fieldset {
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     padding: 14px 16px;
     margin: 0;
+    min-width: 0;
 }
 
 .admin-fieldset legend {
@@ -1134,6 +1144,14 @@ button.danger,
     align-items: center;
     margin-bottom: 8px;
 }
+.variant-axis-head input {
+    min-width: 0;
+    flex: 1;
+}
+.variant-axis-head > label {
+    min-width: 0;
+    flex: 1;
+}
 .variant-options {
     display: flex;
     flex-wrap: wrap;
@@ -1147,6 +1165,11 @@ button.danger,
     background: var(--tint);
     border-radius: var(--r-pill);
     padding: 2px 6px;
+    max-width: 100%;
+}
+.variant-option input[type="text"] {
+    min-width: 0;
+    flex: 1;
 }
 .variant-add-row {
     display: flex;
@@ -1179,6 +1202,7 @@ button.danger,
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
     background: #FBFAF7;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
@@ -1474,6 +1498,7 @@ button.danger,
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
     background: #FBFAF7;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
@@ -2279,6 +2304,10 @@ button.danger,
     gap: 8px;
     margin-bottom: 20px;
 }
+.pin-add > .admin-combobox {
+    flex: 1;
+    min-width: 0;
+}
 
 .pin-add .admin-combobox {
     flex: 1;
@@ -2885,6 +2914,9 @@ button.danger,
     .pb-editor {
         grid-template-columns: 1fr;
     }
+    .pb-editor > * {
+        min-width: 0;
+    }
     .pb-editor-preview-pane {
         position: static;
     }
@@ -3082,6 +3114,11 @@ button.danger,
     display: flex;
     gap: 10px;
     align-items: center;
+    max-width: 100%;
+}
+.theme-accent-row input[type="text"] {
+    min-width: 0;
+    flex: 1;
 }
 .theme-accent-row input[type="text"] {
     flex: 1;

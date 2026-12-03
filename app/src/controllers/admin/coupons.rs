@@ -89,7 +89,7 @@ pub async fn list(
         })
         .collect();
     render(CouponListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: sales_layout(&pool, &admin, &session).await,
         nav: "coupons",
         coupons,
         page: Page::new(
@@ -223,7 +223,7 @@ pub async fn definitions(
         })
         .collect();
     render(CouponDefinitionsView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: sales_layout(&pool, &admin, &session).await,
         nav: "coupons",
         tabs,
         rows,
@@ -239,7 +239,11 @@ pub struct DefinitionForm {
     /// shape older posts carry).
     #[serde(default)]
     discount_type: String,
-    /// Discount as typed.
+    /// Discount as typed. Absent when the form's type
+    /// wiring disabled the field (percent / free-shipping
+    /// posts): the service normalises the amount per type,
+    /// so an absent field is the empty string it ignores.
+    #[serde(default)]
     discount_yen: String,
     /// Percent as typed.
     #[serde(default)]
@@ -412,7 +416,7 @@ async fn form_response(
         })
         .collect::<Vec<_>>();
     render(CouponFormView {
-        layout: layout_for(pool, admin, session).await,
+        layout: sales_layout(pool, admin, session).await,
         nav: "coupons",
         heading: ctx.heading.to_string(),
         form_action: ctx.form_action,
@@ -646,7 +650,7 @@ pub async fn deactivate_form(
     };
     let holders = coupon_service::unredeemed_holders(&pool, &definition.code).await;
     render(CouponDeactivateView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: sales_layout(&pool, &admin, &session).await,
         nav: "coupons",
         id,
         code: definition.code,
@@ -696,4 +700,16 @@ pub async fn activate(
         Err(CouponWriteError::Stale) => Redirect::to("/admin/coupons").into_response(),
         Err(CouponWriteError::Db(e)) => db_error("coupon activate", e),
     }
+}
+
+/// The layout with the sales admin script enabled:
+/// this surface is the one place `admin_sales.js` loads.
+async fn sales_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.sales_js = true;
+    layout
 }

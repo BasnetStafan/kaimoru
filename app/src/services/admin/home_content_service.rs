@@ -422,7 +422,7 @@ pub fn validate_home(input: &HomeContentInput) -> Result<ValidatedHomeContent, V
         if path.is_empty() {
             continue;
         }
-        if !crate::services::admin::product_service::is_upload_path(&path) {
+        if !crate::services::admin::image_service::is_upload_path(&path) {
             errors.push(FieldError::new(
                 "hero_images",
                 "画像ファイルが見つかりません。アップロードし直してください。",

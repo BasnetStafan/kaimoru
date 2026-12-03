@@ -28,9 +28,9 @@ use tower_sessions::Session;
 use super::{db_error, layout_for, record_not_found, render, set_flash};
 use crate::error::AppError;
 use crate::models::Post;
+use crate::services::admin::image_service::UploadError;
 use crate::services::admin::post_category_service;
 use crate::services::admin::post_service::{self, PostInput};
-use crate::services::admin::product_service::UploadError;
 use crate::session::CurrentAdmin;
 use crate::validation::{FieldError, field_error};
 use crate::views::admin::posts::{
@@ -124,7 +124,7 @@ pub async fn list(
         &filter_query(&[("state", state.as_deref())]),
     );
     render(PostListView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: content_layout(&pool, &admin, &session).await,
         nav: "posts",
         state: state.unwrap_or_default(),
         rows,
@@ -301,7 +301,7 @@ pub async fn new_post(
 ) -> Response {
     let options = category_options(&pool, "").await;
     let mut view = PostFormView::new(
-        layout_for(&pool, &admin, &session).await,
+        content_layout(&pool, &admin, &session).await,
         PostFormChrome {
             heading: "記事の登録".to_string(),
             action: "/admin/posts".to_string(),
@@ -575,7 +575,7 @@ pub async fn revisions(
                 })
                 .collect();
             render(PostRevisionListView {
-                layout: layout_for(&pool, &admin, &session).await,
+                layout: content_layout(&pool, &admin, &session).await,
                 nav: "posts",
                 post_title: post.title.clone(),
                 edit_url: format!("/admin/posts/{id}"),
@@ -641,7 +641,7 @@ async fn form_view_for(
     let values = values.unwrap_or_else(|| PostInput::from(post));
     let options = category_options(pool, &values.category_id).await;
     let mut view = PostFormView::new(
-        layout_for(pool, admin, session).await,
+        content_layout(pool, admin, session).await,
         PostFormChrome {
             heading: "記事の編集".to_string(),
             action: format!("/admin/posts/{}", post.id),
@@ -687,7 +687,7 @@ async fn form_with_errors(
         None => {
             let options = category_options(pool, &input.category_id).await;
             PostFormView::new(
-                layout_for(pool, admin, session).await,
+                content_layout(pool, admin, session).await,
                 PostFormChrome {
                     heading: "記事の登録".to_string(),
                     action: "/admin/posts".to_string(),
@@ -717,4 +717,16 @@ async fn form_with_errors(
     view.published_error = field_error(errors, "published_at");
     view.cover_error = cover_error;
     render(view)
+}
+
+/// The layout with the content admin script enabled:
+/// this surface is the one place `admin_content.js` loads.
+async fn content_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.content_js = true;
+    layout
 }

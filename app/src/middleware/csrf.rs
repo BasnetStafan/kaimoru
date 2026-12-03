@@ -55,6 +55,49 @@ use crate::session::{
 /// handler runs.
 const MAX_FORM_BYTES: usize = 64 * 1024;
 
+/// Largest form body the middleware will buffer on the
+/// admin editor save routes (see [`form_body_limit`]).
+///
+/// The block editor's own field caps bound a legitimate
+/// save — up to 30 blocks of 20,000 characters plus
+/// 20,000 characters of custom CSS, at up to three UTF-8
+/// bytes per character — at just under 2 MiB, and a
+/// measured within-limits save was about 80 KB. The cap
+/// is set from the editor's stated limits, so a page the
+/// editor accepts always saves; every other route keeps
+/// [`MAX_FORM_BYTES`].
+const MAX_EDITOR_FORM_BYTES: usize = 2 * 1024 * 1024;
+
+/// Save routes whose forms legitimately carry editor
+/// payloads: content pages and page templates (the block
+/// editor), blog posts (the same editor), and theme
+/// files (whole-file code saves).
+const EDITOR_SAVE_PREFIXES: [&str; 4] = [
+    "/admin/content/pages",
+    "/admin/content/templates",
+    "/admin/posts",
+    "/admin/themes",
+];
+
+/// The form-body cap for one request. The editor save
+/// routes get [`MAX_EDITOR_FORM_BYTES`] — and only for a
+/// signed-in admin: this middleware runs before the
+/// admin guard, so the session snapshot is what proves
+/// the principal, and an unauthenticated post to an
+/// admin path keeps the small cap. Every other post
+/// keeps [`MAX_FORM_BYTES`].
+fn form_body_limit(path: &str, admin_signed_in: bool) -> usize {
+    let on_editor_route = EDITOR_SAVE_PREFIXES.iter().any(|prefix| {
+        path.strip_prefix(prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    });
+    if admin_signed_in && on_editor_route {
+        MAX_EDITOR_FORM_BYTES
+    } else {
+        MAX_FORM_BYTES
+    }
+}
+
 /// Largest HTML body the middleware will rewrite to inject the token.
 ///
 /// Pages are tens of kilobytes; a body over the cap is sent on
@@ -126,7 +169,8 @@ pub async fn protect(State(pool): State<PgPool>, req: Request, next: Next) -> Re
     // Form posts carry the token as a field: buffer the body once,
     // check it, then replay it unchanged to the handler.
     let (parts, body) = req.into_parts();
-    let bytes = match axum::body::to_bytes(body, MAX_FORM_BYTES).await {
+    let limit = form_body_limit(parts.uri.path(), before.admin_id.is_some());
+    let bytes = match axum::body::to_bytes(body, limit).await {
         Ok(bytes) => bytes,
         // A body that cannot be buffered within the cap was never
         // token-checked, so the honest answer is 413, not a CSRF

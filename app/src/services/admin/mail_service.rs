@@ -14,6 +14,7 @@ use crate::error::AppError;
 use crate::messages::{DATETIME_FORMAT_MESSAGE_BARE, SEGMENT_NOT_FOUND_MESSAGE};
 use crate::models::mail::{CampaignStats, EmailCampaign, EmailTemplate};
 use crate::repositories::mail_repository;
+use crate::repositories::scenario_repository;
 use crate::services::admin::audit_service;
 use crate::util::html_sanitize;
 use crate::validation::FieldError;
@@ -331,6 +332,23 @@ pub async fn validate_campaign(
 }
 
 /// Returns one page of the campaign list with its total.
+/// Flips one scenario's enabled state and returns the
+/// state it had before the flip, or `None` when no
+/// scenario carries the id. The toggle is a write, so
+/// it lives in the service, not the controller.
+pub async fn toggle_scenario(pool: &PgPool, id: i64) -> Result<Option<bool>, AppError> {
+    let scenarios = scenario_repository::list_scenarios(pool)
+        .await
+        .map_err(|e| AppError::db("list scenarios", e))?;
+    let Some(scenario) = scenarios.iter().find(|s| s.id == id) else {
+        return Ok(None);
+    };
+    scenario_repository::set_scenario_enabled(pool, id, !scenario.enabled)
+        .await
+        .map_err(|e| AppError::db("set scenario enabled", e))?;
+    Ok(Some(scenario.enabled))
+}
+
 pub async fn list_campaigns(
     pool: &PgPool,
     limit: i64,

@@ -1164,12 +1164,7 @@ pub async fn restock_order_in_tx(
     reason: &str,
 ) -> Result<bool, AppError> {
     use crate::repositories::admin::order_repository as admin_repo;
-    let restocked_at: Option<Option<chrono::DateTime<chrono::Utc>>> =
-        sqlx::query_scalar("SELECT stock_restocked_at FROM orders WHERE id = $1 FOR UPDATE")
-            .bind(order_id)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|e| AppError::db("read restock guard", e))?;
+    let restocked_at = admin_repo::stock_restocked_at_for_update(tx, order_id).await?;
     match restocked_at {
         Some(None) => {}
         // Already restocked (or no such order): nothing to do.
@@ -1178,12 +1173,7 @@ pub async fn restock_order_in_tx(
     for (variant_id, product_id, quantity) in
         admin_repo::order_line_quantities(tx, order_id).await?
     {
-        let track_stock: bool =
-            sqlx::query_scalar("SELECT track_stock FROM products WHERE id = $1")
-                .bind(product_id)
-                .fetch_one(&mut **tx)
-                .await
-                .map_err(|e| AppError::db("read stock mode", e))?;
+        let track_stock = admin_repo::product_track_stock(tx, product_id).await?;
         if !track_stock {
             continue;
         }
@@ -1203,11 +1193,7 @@ pub async fn restock_order_in_tx(
             .await?;
         }
     }
-    sqlx::query("UPDATE orders SET stock_restocked_at = now() WHERE id = $1")
-        .bind(order_id)
-        .execute(&mut **tx)
-        .await
-        .map_err(|e| AppError::db("set restock guard", e))?;
+    admin_repo::mark_stock_restocked(tx, order_id).await?;
     Ok(true)
 }
 

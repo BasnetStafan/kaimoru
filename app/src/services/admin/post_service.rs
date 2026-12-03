@@ -24,7 +24,7 @@ use crate::models::jst::jst;
 use crate::models::{NewPost, Post, PostRevisionSummary, PostSummary};
 use crate::repositories::{post_category_repository, post_repository};
 use crate::services::admin::audit_service;
-use crate::services::admin::product_service::{self, UploadError};
+use crate::services::admin::image_service::{self as image_service, UploadError};
 use crate::util::html_sanitize;
 use crate::util::markdown;
 use crate::validation::FieldError;
@@ -369,7 +369,7 @@ pub async fn store_cover_image(
     bytes: &[u8],
 ) -> Result<String, UploadError> {
     let uploaded =
-        product_service::store_uploaded_image(pool, admin_id, original_name, bytes).await?;
+        image_service::store_uploaded_image(pool, admin_id, original_name, bytes).await?;
     Ok(uploaded.path)
 }
 

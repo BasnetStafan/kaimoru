@@ -9,6 +9,10 @@
 <link rel="stylesheet" href="/static/css/admin.css?v={{ layout.asset_fingerprint }}">
 <script src="/static/js/admin.js?v={{ layout.asset_fingerprint }}" defer></script>
 {% if layout.theme_admin_js %}<script src="/static/js/theme_admin.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
+{% if layout.products_js %}<script src="/static/js/admin_products.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
+{% if layout.mail_js %}<script src="/static/js/admin_mail.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
+{% if layout.content_js %}<script src="/static/js/admin_content.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
+{% if layout.sales_js %}<script src="/static/js/admin_sales.js?v={{ layout.asset_fingerprint }}" defer></script>{% endif %}
 </head>
 <body class="admin-body">
 <div class="admin-shell">

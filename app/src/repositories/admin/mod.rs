@@ -11,6 +11,7 @@ pub mod admin_repository;
 pub mod customer_repository;
 pub mod order_repository;
 pub mod product_repository;
+pub mod reconciliation_repository;
 pub mod return_repository;
 pub mod review_repository;
 pub mod rfm_repository;

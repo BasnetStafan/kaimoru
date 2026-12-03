@@ -448,6 +448,18 @@ pub async fn list_page(
         })
 }
 
+/// The open-inquiry count the admin layout and the
+/// dashboard show. A failed read logs and reads as
+/// zero, like the chip counts below.
+pub async fn open_count(pool: &PgPool) -> i64 {
+    inquiry_repository::count_by_status(pool, "open")
+        .await
+        .unwrap_or_else(|e| {
+            tracing::error!("inquiry count failed: {e}");
+            0
+        })
+}
+
 /// The four inbox chip counts: (all, open, in progress,
 /// closed). Each failed read logs and reads as zero.
 pub async fn chip_counts(pool: &PgPool) -> (i64, i64, i64, i64) {
@@ -459,7 +471,7 @@ pub async fn chip_counts(pool: &PgPool) -> (i64, i64, i64, i64) {
     };
     (
         count(inquiry_repository::count_all(pool).await),
-        count(inquiry_repository::count_by_status(pool, "open").await),
+        open_count(pool).await,
         count(inquiry_repository::count_by_status(pool, "in_progress").await),
         count(inquiry_repository::count_by_status(pool, "closed").await),
     )

@@ -905,7 +905,7 @@
 
 | Test ID | Test name (full path) | Target | Viewpoint | Expected result | Result |
 |---|---|---|---|---|---|
-| UT-448 | services::feed_service::tests::plain_text_strips_markup_and_collapses_whitespace | services::feed_service | フィード説明文の平文化 | マークアップタグが除去され、空白の連続が単一スペースに畳まれ、空・プレーンな入力はそのまま通ること | Pass |
+| UT-448 | services::feed_service::tests::plain_text_keeps_angle_brackets_and_collapses_whitespace | services::feed_service | フィード説明文の平文化 | 説明文は平文として扱い、山括弧はタグではなく文字としてそのまま通し、空白の連続が単一スペースに畳まれ、空・プレーンな入力はそのまま通ること | Pass |
 | UT-449 | services::feed_service::tests::plain_text_caps_at_the_max | services::feed_service | フィード説明文の上限 | FEED_DESCRIPTION_MAX_CHARS（1000）より長い説明文が文字数でちょうど上限に切り詰められること | Pass |
 | UT-450 | services::feed_service::tests::availability_follows_the_storefront_sold_out_rule | services::feed_service | フィード在庫ステータスの対応付け | 在庫追跡ありで在庫0かつバックオーダー不可の場合は out_of_stock、在庫あり・バックオーダー可・在庫追跡なしは in_stock になること | Pass |
 | UT-451 | services::feed_service::tests::render_item_escapes_every_value | services::feed_service | フィード項目のXMLエスケープ | タイトル・説明文・ブランド内のアンパサンドと山括弧がエスケープされ、価格は `1980 JPY` と描画され、画像がない場合は image_link 自体が省略されること | Pass |

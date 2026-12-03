@@ -140,6 +140,17 @@ impl From<sqlx::Error> for DraftError {
 /// not the caller's, [`DraftError::EmptyCart`] when it
 /// holds nothing purchasable, and
 /// [`DraftError::Internal`] on a store failure.
+/// Voids the cart's pending drafts after a cart
+/// mutation: the drafts' bindings are stale from that
+/// moment. The pay-time fingerprint re-check remains
+/// the hard guarantee behind this eager void.
+pub async fn void_pending_for_cart(pool: &PgPool, cart_id: &str) -> Result<(), AppError> {
+    mcp_order_draft_repository::void_pending_for_cart(pool, cart_id)
+        .await
+        .map_err(|e| AppError::db("void pending drafts", e))?;
+    Ok(())
+}
+
 pub async fn create_draft(
     pool: &PgPool,
     principal: &McpPrincipal,

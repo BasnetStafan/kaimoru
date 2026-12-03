@@ -87,7 +87,7 @@ pub async fn page(
     match menu_service::get_menus(&pool).await {
         Ok(menus) => {
             let mut view = MenusView::new(
-                layout_for(&pool, &admin, &session).await,
+                content_layout(&pool, &admin, &session).await,
                 MenusInput::from(&menus),
             );
             view.form_ticket = crate::services::form_ticket_service::issue(
@@ -119,7 +119,7 @@ pub async fn update(
     let validated = match menu_service::validate_menus(&input, &current) {
         Ok(validated) => validated,
         Err(errors) => {
-            let mut view = MenusView::new(layout_for(&pool, &admin, &session).await, input);
+            let mut view = MenusView::new(content_layout(&pool, &admin, &session).await, input);
             view.apply_errors(errors);
             view.form_ticket = crate::services::form_ticket_service::issue(
                 &session,
@@ -152,4 +152,16 @@ pub async fn update(
         }
         Err(e) => db_error("menus", e),
     }
+}
+
+/// The layout with the content admin script enabled:
+/// this surface is the one place `admin_content.js` loads.
+async fn content_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.content_js = true;
+    layout
 }

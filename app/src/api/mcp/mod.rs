@@ -74,8 +74,8 @@ use crate::services::mcp_principal::McpPrincipal;
 use sqlx::PgPool;
 
 use crate::error::AppError;
-use crate::repositories::content_page_repository;
 use crate::services::api_catalog_service;
+use crate::services::content_page_service;
 
 /// The store's MCP handler: a thin protocol shell over the
 /// shared catalog service. One instance serves one request —
@@ -249,9 +249,9 @@ impl StoreMcpHandler {
     /// the pay-time fingerprint re-check remains the hard
     /// guarantee behind this.
     async fn void_drafts(&self, cart_id: &str) -> Result<(), McpError> {
-        mcp_order_draft_repository::void_pending_for_cart(&self.pool, cart_id)
+        mcp_order_draft_service::void_pending_for_cart(&self.pool, cart_id)
             .await
-            .map_err(|e| service_error(AppError::Db(e)))?;
+            .map_err(service_error)?;
         Ok(())
     }
 
@@ -540,7 +540,7 @@ impl ServerHandler for StoreMcpHandler {
                 .with_mime_type("application/json"),
         ];
         for slug in SYSTEM_PAGE_SLUGS {
-            if let Some(page) = content_page_repository::find_published_by_slug(&self.pool, slug)
+            if let Some(page) = content_page_service::published_page(&self.pool, slug)
                 .await
                 .map_err(service_error)?
             {
@@ -550,14 +550,14 @@ impl ServerHandler for StoreMcpHandler {
                 );
             }
         }
-        for (slug, _updated_at) in content_page_repository::list_published_custom(&self.pool)
+        for (slug, _updated_at) in content_page_service::published_custom_pages(&self.pool)
             .await
             .map_err(service_error)?
         {
             // The published list carries slugs only; the title
             // comes from the page itself. A page that stopped
             // being published between the two reads is skipped.
-            if let Some(page) = content_page_repository::find_published_by_slug(&self.pool, &slug)
+            if let Some(page) = content_page_service::published_page(&self.pool, &slug)
                 .await
                 .map_err(service_error)?
             {
@@ -609,7 +609,7 @@ impl ServerHandler for StoreMcpHandler {
             };
         }
         if let Some(slug) = uri.strip_prefix("store://pages/") {
-            let page = content_page_repository::find_published_by_slug(&self.pool, slug)
+            let page = content_page_service::published_page(&self.pool, slug)
                 .await
                 .map_err(service_error)?;
             return match page {

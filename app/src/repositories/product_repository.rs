@@ -294,7 +294,7 @@ pub async fn find_ranking(pool: &PgPool, limit: i64) -> Result<Vec<Product>, sql
         pool,
         format!(
             "SELECT {CARD_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products \
-             LEFT JOIN (SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id) s \
+             LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s \
                ON s.product_id = products.id \
              LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r \
                ON r.product_id = products.id \
@@ -450,7 +450,7 @@ pub async fn find_ranking_page(
 ) -> Result<Vec<Product>, sqlx::Error> {
     let rows = sqlx::query_as::<_, CardRow>(&format!(
         "SELECT {CARD_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products \
-         LEFT JOIN (SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id) s \
+         LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s \
            ON s.product_id = products.id \
          LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r \
            ON r.product_id = products.id \
@@ -590,7 +590,7 @@ pub async fn find_related(
     limit: i64,
 ) -> Result<Vec<Product>, sqlx::Error> {
     let rows = sqlx::query_as::<_, CardRow>(&format!(
-        "SELECT {CARD_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products LEFT JOIN (SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id) s ON s.product_id = products.id LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r ON r.product_id = products.id WHERE category = $1 AND id <> $2 AND status = 'public' AND {WINDOW} ORDER BY COALESCE(s.sold, 0) DESC, r.avg_rating DESC NULLS LAST, products.id ASC LIMIT $3"
+        "SELECT {CARD_COLUMNS}, {STOCK_AND_VARIANTS}, {MAIN_IMAGE_ALT}, {TAX_CLASS_EXPR} FROM products LEFT JOIN (SELECT oi.product_id, SUM(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled' GROUP BY oi.product_id) s ON s.product_id = products.id LEFT JOIN (SELECT product_id, AVG(rating) AS avg_rating FROM reviews WHERE hidden_at IS NULL GROUP BY product_id) r ON r.product_id = products.id WHERE category = $1 AND id <> $2 AND status = 'public' AND {WINDOW} ORDER BY COALESCE(s.sold, 0) DESC, r.avg_rating DESC NULLS LAST, products.id ASC LIMIT $3"
     ))
     .bind(category)
     .bind(exclude_id)

@@ -149,6 +149,14 @@ optimisation pass that preceded it.
 - Layer flow is one-directional (controllers → services →
   repositories → models in the EC shape). A controller calling a
   repository directly is a finding, not a shortcut.
+- Thin-read exception to the layer flow: a controller may call
+  a repository directly for a read that carries no business
+  rule — a single-row lookup, a list read for a form or page,
+  an `updated_at` stamp read for the optimistic-concurrency
+  check, a simple count. Every write, and every read whose
+  logic is duplicated between callers, goes through a service:
+  that is where a rule is tested once and changed in one
+  place.
 - Middleware and layers are ordered deliberately and the order
   is verified against the framework's semantics — in axum, a
   layer applied before a `.merge` does not reach the merged-in

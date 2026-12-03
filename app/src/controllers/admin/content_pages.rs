@@ -206,7 +206,7 @@ pub async fn hub(
             Err(e) => return db_error("pages hub", e),
         };
     render(PagesHubView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: content_layout(&pool, &admin, &session).await,
         nav: "pages",
         blog_count,
         landing_count,
@@ -246,7 +246,7 @@ pub async fn list(
                 })
                 .collect();
             render(ContentPageListView {
-                layout: layout_for(&pool, &admin, &session).await,
+                layout: content_layout(&pool, &admin, &session).await,
                 nav: "content",
                 active_tab: layout_filter.unwrap_or(""),
                 rows,
@@ -276,7 +276,7 @@ pub async fn new_page(
         ..ContentPageInput::default()
     };
     let mut view = ContentPageFormView::new(
-        layout_for(&pool, &admin, &session).await,
+        content_layout(&pool, &admin, &session).await,
         ContentFormChrome {
             heading: if landing {
                 "ランディングページの登録".to_string()
@@ -511,7 +511,7 @@ pub async fn revisions(
                 })
                 .collect();
             render(ContentRevisionListView {
-                layout: layout_for(&pool, &admin, &session).await,
+                layout: content_layout(&pool, &admin, &session).await,
                 nav: "content",
                 page_title: page.title.clone(),
                 edit_url: format!("/admin/content/pages/{id}"),
@@ -586,7 +586,7 @@ async fn form_view_for(
         None
     };
     let mut view = ContentPageFormView::new(
-        layout_for(pool, admin, session).await,
+        content_layout(pool, admin, session).await,
         ContentFormChrome {
             heading: if page.is_landing() {
                 "ランディングページの編集".to_string()
@@ -678,7 +678,7 @@ async fn form_with_errors(
         None => {
             let landing = input.layout == "landing";
             ContentPageFormView::new(
-                layout_for(pool, admin, session).await,
+                content_layout(pool, admin, session).await,
                 ContentFormChrome {
                     heading: if landing {
                         "ランディングページの登録".to_string()
@@ -712,4 +712,16 @@ async fn form_with_errors(
     view.meta_error = field_error(errors, "meta_description");
     view.status_error = field_error(errors, "status");
     render(view)
+}
+
+/// The layout with the content admin script enabled:
+/// this surface is the one place `admin_content.js` loads.
+async fn content_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.content_js = true;
+    layout
 }

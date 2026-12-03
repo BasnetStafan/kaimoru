@@ -33,6 +33,15 @@ pub async fn published_page(pool: &PgPool, slug: &str) -> Result<Option<ContentP
     content_page_repository::find_published_by_slug(pool, slug).await
 }
 
+/// Returns the (slug, updated-at) pair of every
+/// published custom page, for resource listings such
+/// as the MCP transport's page resources.
+pub async fn published_custom_pages(
+    pool: &PgPool,
+) -> Result<Vec<(String, DateTime<Utc>)>, AppError> {
+    content_page_repository::list_published_custom(pool).await
+}
+
 /// Returns the published standard-layout page a
 /// homepage assignment names, or `None` when the ID
 /// names nothing, a draft or a landing page — the home

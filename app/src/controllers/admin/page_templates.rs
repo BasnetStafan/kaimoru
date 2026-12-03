@@ -110,7 +110,7 @@ pub async fn list(
                 })
                 .collect();
             render(PageTemplateListView {
-                layout: layout_for(&pool, &admin, &session).await,
+                layout: content_layout(&pool, &admin, &session).await,
                 nav: "pages",
                 rows,
             })
@@ -126,7 +126,7 @@ pub async fn new_template(
     session: Session,
 ) -> Response {
     let mut view = PageTemplateFormView {
-        layout: layout_for(&pool, &admin, &session).await,
+        layout: content_layout(&pool, &admin, &session).await,
         nav: "pages",
         heading: "テンプレートの登録".to_string(),
         action: "/admin/content/templates".to_string(),
@@ -307,7 +307,7 @@ async fn form_view_for(
 ) -> PageTemplateFormView {
     let values = values.unwrap_or_else(|| TemplateInput::from(template));
     let mut view = PageTemplateFormView {
-        layout: layout_for(pool, admin, session).await,
+        layout: content_layout(pool, admin, session).await,
         nav: "pages",
         heading: "テンプレートの編集".to_string(),
         action: format!("/admin/content/templates/{}", template.id),
@@ -361,7 +361,7 @@ async fn form_with_errors(
         },
         None => {
             let mut view = PageTemplateFormView {
-                layout: layout_for(pool, admin, session).await,
+                layout: content_layout(pool, admin, session).await,
                 nav: "pages",
                 heading: "テンプレートの登録".to_string(),
                 action: "/admin/content/templates".to_string(),
@@ -381,4 +381,16 @@ async fn form_with_errors(
     view.blocks_error = field_error(errors, "blocks");
     view.name_error = field_error(errors, "name");
     render(view)
+}
+
+/// The layout with the content admin script enabled:
+/// this surface is the one place `admin_content.js` loads.
+async fn content_layout(
+    pool: &PgPool,
+    admin: &crate::models::AdminIdentity,
+    session: &Session,
+) -> crate::controllers::admin::AdminLayout {
+    let mut layout = layout_for(pool, admin, session).await;
+    layout.content_js = true;
+    layout
 }
