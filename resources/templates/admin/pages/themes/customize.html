@@ -49,12 +49,18 @@
                 </label>
                 {% else if field.kind == "image" %}
                 <label>{{ field.label }}
-                    <select name="{{ field.id }}">
-                        <option value="">（なし）</option>
-                        {% for upload in field.uploads %}
-                        <option value="{{ upload }}"{% if field.value == *upload %} selected{% endif %}>{{ upload }}</option>
-                        {% endfor %}
-                    </select>
+                    <div class="admin-combobox" data-combobox>
+                        <div class="admin-combobox-control">
+                            <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                            <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="画像の一覧を開く"><span aria-hidden="true">▾</span></button>
+                        </div>
+                        <select name="{{ field.id }}" data-combobox-select>
+                            <option value="">（なし）</option>
+                            {% for upload in field.uploads %}
+                            <option value="{{ upload }}"{% if field.value == *upload %} selected{% endif %}>{{ upload }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </label>
                 {% else if field.kind == "range" %}
                 <label>{{ field.label }}

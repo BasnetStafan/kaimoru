@@ -23,8 +23,8 @@ use tower_sessions::Session;
 
 use crate::error::AppError;
 use crate::models::theme::{Theme, ThemeFile};
-use crate::repositories::{shop_settings_repository, theme_repository};
-use crate::services::{api_catalog_service, favorite_service, product_service};
+use crate::repositories::{category_repository, shop_settings_repository, theme_repository};
+use crate::services::{api_catalog_service, favorite_service, product_service, review_service};
 use crate::validation::FieldError;
 
 /// One authored file's character cap (§6.4): 10× the
@@ -997,11 +997,29 @@ async fn search_data(pool: &PgPool, params: &SearchEmbedParams) -> Option<Value>
         .await
         .ok()?;
     let categories = api_catalog_service::list_categories(pool).await.ok()?;
-    let categories = serde_json::to_value(categories)
+    let mut categories = serde_json::to_value(categories)
         .ok()?
         .get("categories")
         .cloned()
         .unwrap_or(Value::Null);
+    // Enrich each entry with its tile data (public product
+    // count + representative image) for the theme's chips
+    // and tiles. Embed-only: the API category list itself
+    // keeps its name-only shape.
+    if let Ok(tiles) = category_repository::nav_category_tiles(pool).await
+        && let Some(entries) = categories.as_array_mut()
+    {
+        for entry in entries.iter_mut() {
+            if let Some(tile) = entry
+                .get("name")
+                .and_then(|n| n.as_str())
+                .and_then(|name| tiles.iter().find(|t| t.name == name))
+            {
+                entry["product_count"] = json!(tile.product_count);
+                entry["image_path"] = json!(tile.image_path);
+            }
+        }
+    }
     Some(json!({
         "products": serde_json::to_value(page.products).unwrap_or(Value::Null),
         "total": page.total,
@@ -1021,6 +1039,22 @@ async fn product_data(
         "product": serde_json::to_value(product).unwrap_or(Value::Null),
         "recently_viewed": recently_viewed_data(pool, session, Some(product.id)).await,
     });
+    // The rating summary's distribution (the aggregate itself
+    // already rides the product DTO): the same ten rows the
+    // compiled page renders above its review list, so a theme
+    // can show the identical summary on its product page.
+    if let Ok(page) =
+        review_service::review_page(pool, product.id, review_service::Sort::Newest, 1).await
+    {
+        data["rating_distribution"] = json!(
+            page.distribution
+                .iter()
+                .map(
+                    |row| json!({ "label": row.label, "count": row.count, "percent": row.percent })
+                )
+                .collect::<Vec<_>>()
+        );
+    }
     if let Some(user) = crate::session::current_user(pool, session).await {
         match favorite_service::favorite_ids(pool, user.id).await {
             Ok(ids) => {
@@ -1038,9 +1072,34 @@ async fn product_data(
 /// recently-viewed list. Never the cart itself.
 async fn cart_data(pool: &PgPool, session: &Session) -> Option<Value> {
     let store = api_catalog_service::store_info(pool).await.ok()?;
+    // The empty cart's cross-sell (the compiled page's
+    // staff-picks rail): embedded here so a theme can show
+    // the same おすすめ商品 row; a failed read just omits it.
+    let recommended = match product_service::staff_picks(pool).await {
+        Ok(products) => {
+            let products: Vec<_> = products.into_iter().take(4).collect();
+            match api_catalog_service::assemble_products(pool, &products).await {
+                Ok(items) => json!(
+                    items
+                        .iter()
+                        .map(|item| serde_json::to_value(item).unwrap_or(Value::Null))
+                        .collect::<Vec<_>>()
+                ),
+                Err(e) => {
+                    tracing::error!("cart staff pick assembly failed: {e}");
+                    json!([])
+                }
+            }
+        }
+        Err(e) => {
+            tracing::error!("cart staff picks failed: {e}");
+            json!([])
+        }
+    };
     Some(json!({
         "store": serde_json::to_value(store).unwrap_or(Value::Null),
         "recently_viewed": recently_viewed_data(pool, session, None).await,
+        "recommended": recommended,
     }))
 }
 
@@ -1347,31 +1406,43 @@ fn upload_exists(path: &str) -> bool {
 
 /// The uploaded image paths an image setting can pick
 /// (§9.1's picker over existing uploads): the uploads
-/// directory's image files as public paths, sorted,
-/// capped — the picker never invents a path.
+/// directory's image files as public paths, newest first,
+/// capped — the picker never invents a path. Newest first
+/// matters: a name-sorted cap silently drops the files an
+/// operator just uploaded (their names sort late) once the
+/// directory outgrows the cap, which is exactly when the
+/// picker is used.
 pub fn upload_image_paths() -> Vec<String> {
     let dir = crate::routes::static_dir().join("images/uploads");
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
+    let mut files: Vec<(String, std::time::SystemTime)> = std::fs::read_dir(&dir)
         .map(|entries| {
             entries
                 .filter_map(|e| e.ok())
-                .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|name| {
+                .filter_map(|e| {
+                    let name = e.file_name().into_string().ok()?;
                     let lower = name.to_lowercase();
-                    [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"]
+                    let image = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"]
                         .iter()
                         .any(|ext| lower.ends_with(ext))
                         && !lower.contains("_thumb.")
-                        && !lower.contains("_medium.")
+                        && !lower.contains("_medium.");
+                    if !image {
+                        return None;
+                    }
+                    let modified = e
+                        .metadata()
+                        .and_then(|m| m.modified())
+                        .unwrap_or(std::time::UNIX_EPOCH);
+                    Some((name, modified))
                 })
                 .collect()
         })
         .unwrap_or_default();
-    names.sort();
-    names.truncate(200);
-    names
+    files.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    files.truncate(200);
+    files
         .iter()
-        .map(|name| format!("{}{name}", crate::util::image_paths::UPLOADS_PREFIX))
+        .map(|(name, _)| format!("{}{name}", crate::util::image_paths::UPLOADS_PREFIX))
         .collect()
 }
 

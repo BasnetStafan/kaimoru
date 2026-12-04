@@ -111,6 +111,10 @@ pub struct ApiProduct {
     /// The card's tax-class note (※軽減税率対象, 非課税,
     /// 不課税…); null for the standard class.
     pub tax_class_note: Option<String>,
+    /// The card's tax-class chip label: the class's own
+    /// name for every class, the standard rate included
+    /// (where `tax_class_note` is null by design).
+    pub tax_class_label: String,
     /// Points one unit earns under the points programme,
     /// computed exactly as the compiled product page
     /// computes it; null while the programme is off or

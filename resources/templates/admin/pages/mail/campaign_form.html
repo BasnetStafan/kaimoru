@@ -13,11 +13,17 @@
 <section class="admin-section" aria-label="宛先">
 <h2 class="admin-h2">1. 宛先</h2>
 <label>宛先
-    <select name="segment_id" form="campaign-form">
-        {% for o in segment_options %}
-        <option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.name }}</option>
-        {% endfor %}
-    </select>
+<div class="admin-combobox" data-combobox>
+        <div class="admin-combobox-control">
+            <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+            <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="宛先の一覧を開く"><span aria-hidden="true">▾</span></button>
+        </div>
+<select name="segment_id" form="campaign-form" data-combobox-select>
+                {% for o in segment_options %}
+                <option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.name }}</option>
+                {% endfor %}
+            </select>
+    </div>
     {% if let Some(message) = segment_error %}<span class="field-error">{{ message }}</span>{% endif %}
 </label>
 <p class="admin-note">現在の宛先は <strong>{{ recipient_count }} 名</strong>です（セグメント選択時は、その条件に合う購読者だけが対象）。配信停止した会員は、予約時と送信時の二重チェックで除外されます。</p>

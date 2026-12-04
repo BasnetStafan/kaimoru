@@ -35,12 +35,18 @@
     <input type="hidden" name="return_url" value="{{ return_url }}">
     {% if is_shipped %}
     <label>配送会社
-        <select name="carrier">
-            <option value="">指定しない</option>
-            {% for carrier in carriers %}
-            <option value="{{ carrier.code }}">{{ carrier.label }}</option>
-            {% endfor %}
-        </select>
+<div class="admin-combobox" data-combobox>
+            <div class="admin-combobox-control">
+                <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="配送会社の一覧を開く"><span aria-hidden="true">▾</span></button>
+            </div>
+<select name="carrier" data-combobox-select>
+                        <option value="">指定しない</option>
+                        {% for carrier in carriers %}
+                        <option value="{{ carrier.code }}">{{ carrier.label }}</option>
+                        {% endfor %}
+                    </select>
+        </div>
     </label>
     <p>伝票番号は一括では設定しません。送り状CSVの取り込み、または注文詳細から注文ごとに設定してください。発送メールはバックグラウンドで順次送信されます。</p>
     {% endif %}

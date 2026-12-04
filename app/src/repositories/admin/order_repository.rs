@@ -32,6 +32,23 @@ pub async fn count_orders_today(pool: &PgPool) -> Result<i64, AppError> {
     .map_err(|e| AppError::db("count orders today", e))
 }
 
+/// Orders placed yesterday (Japan time), cancelled included —
+/// the dashboard orders card's 前日比 baseline. The window is
+/// [yesterday's JST midnight, today's JST midnight), with the
+/// same date-cast boundary as [`count_orders_today`].
+pub async fn count_orders_yesterday(pool: &PgPool) -> Result<i64, AppError> {
+    sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM orders \
+         WHERE created_at >= ((now() AT TIME ZONE 'Asia/Tokyo')::date - 1)::timestamp \
+                              AT TIME ZONE 'Asia/Tokyo' \
+           AND created_at < ((now() AT TIME ZONE 'Asia/Tokyo')::date)::timestamp \
+                              AT TIME ZONE 'Asia/Tokyo'",
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(|e| AppError::db("count orders yesterday", e))
+}
+
 /// Sales total for today (Japan time), cancelled orders
 /// excluded — the dashboard's 本日の売上.
 pub async fn sales_today(pool: &PgPool) -> Result<i64, AppError> {

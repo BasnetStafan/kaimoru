@@ -12,7 +12,7 @@
     </div>
     <h3><a href="/products/{{ card.product.id }}">{{ card.product.name }}</a></h3>
     <p class="price">{% if card.product.sale_active() %}<span class="regular-price">{{ card.product.formatted_regular_price() }}</span> {% endif %}{{ card.product.formatted_price() }}(税込)</p>
-    {% if let Some(note) = card.product.tax_class_note() %}<p class="card-tax-note">{{ note }}</p>{% endif %}
+    <p class="card-tax"><span class="tax-chip">{{ card.product.tax_class_chip_label() }}</span></p>
     <div class="card-cart">
         {% if card.action_is_sold_out() %}
             <button type="button" class="add-cart-button" disabled>売り切れ</button>

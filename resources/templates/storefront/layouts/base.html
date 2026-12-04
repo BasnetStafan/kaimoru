@@ -97,21 +97,11 @@
         </div>
     </div>
 
-    {# Cart drawer: the slide-out cart the script fills from
-       the theme API's session cart (the same cart the cart
-       page shows). The shell ships empty; without JavaScript
-       it never appears, and the header's cart link navigates
-       to the cart page exactly as before. #}
-    <div class="cart-drawer" data-cart-drawer hidden>
-        <div class="cart-drawer-backdrop" data-cart-drawer-close></div>
-        <div class="cart-drawer-panel" role="dialog" aria-modal="true" aria-label="カート">
-            <div class="cart-drawer-head">
-                <h2 class="cart-drawer-title">カート</h2>
-                <button type="button" class="cart-drawer-close" data-cart-drawer-close aria-label="閉じる">×</button>
-            </div>
-            <div class="cart-drawer-body" data-cart-drawer-body></div>
-        </div>
-    </div>
+    <a href="/cart" class="cart-pill" data-cart-pill hidden>
+        <span class="cart-pill-label">カートを見る</span>
+        <span class="cart-pill-sep" aria-hidden="true">・</span>
+        <span class="cart-pill-total" data-cart-pill-total></span>
+    </a>
 
     <script src="/static/js/htmx.min.js?v={{ header.asset_fingerprint }}"></script>
     <script src="/static/js/app.js?v={{ header.asset_fingerprint }}"></script>

@@ -103,6 +103,7 @@ async fn assemble(pool: &PgPool, products: &[Product]) -> Result<Vec<ApiProduct>
                 low_stock_threshold: p.low_stock_threshold(),
                 has_variants: p.has_variants,
                 tax_class_note: p.tax_class_note(),
+                tax_class_label: p.tax_class_chip_label(),
                 points_earn_per_unit,
                 variants: None,
             }

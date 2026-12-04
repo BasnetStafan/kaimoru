@@ -10,7 +10,8 @@
 
         <div class="detail-main">
             <div class="detail-image">
-                <img src="{{ product.medium_image_path() }}"{% if let Some(srcset) = product.srcset() %} srcset="{{ srcset }}" sizes="(max-width: 900px) 100vw, 55vw"{% endif %} data-fallback-src="{{ product.image_path }}" data-lightbox-src="{{ product.image_path }}" alt="{{ main_image_alt() }}" data-gallery-main{% if images.len() > 1 %} id="detail-main-image"{% endif %}>{% if images.len() > 1 %}
+                <img src="{{ product.medium_image_path() }}"{% if let Some(srcset) = product.srcset() %} srcset="{{ srcset }}" sizes="(max-width: 900px) 100vw, 55vw"{% endif %} data-fallback-src="{{ product.image_path }}" data-lightbox-src="{{ product.image_path }}" alt="{{ main_image_alt() }}" data-gallery-main{% if images.len() > 1 %} id="detail-main-image"{% endif %}>
+                <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>拡大</span>{% if images.len() > 1 %}
                 <div class="detail-thumbs">
                     {% for img in images %}<button type="button" class="detail-thumb{% if loop.first %} is-active{% endif %}" data-full="{{ img.medium() }}" data-full-fallback="{{ img.original }}"{% if let Some(srcset) = img.srcset() %} data-full-srcset="{{ srcset }}"{% endif %}><img src="{{ img.thumb() }}"{% if let Some(srcset) = img.srcset() %} srcset="{{ srcset }}" sizes="64px"{% endif %} data-fallback-src="{{ img.original }}" alt="{{ img.alt }}"></button>{% endfor %}
                 </div>{% endif %}

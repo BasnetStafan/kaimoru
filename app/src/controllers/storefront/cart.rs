@@ -117,6 +117,26 @@ async fn main_fragment(
         crate::services::recently_viewed_service::rail_products(pool, session, None).await,
     )
     .await;
+    // The empty cart's cross-sell: with no lines and no
+    // recently-viewed rail, the staff picks keep the page
+    // from dead-ending a first-time visitor. A failed read
+    // just omits the rail — it decorates the page.
+    let recommended = if lines.is_empty() && recently_viewed.is_empty() {
+        match crate::services::product_service::staff_picks(pool).await {
+            Ok(products) => {
+                // The rail matches the detail page's
+                // related-row size, not the home section's.
+                let products: Vec<_> = products.into_iter().take(4).collect();
+                super::product_cards(pool, viewer_id, products).await
+            }
+            Err(e) => {
+                tracing::error!("cart staff picks failed: {e}");
+                Vec::new()
+            }
+        }
+    } else {
+        Vec::new()
+    };
     let (earliest_off, latest_off) = settings.delivery_offsets();
     Ok(CartMainView {
         is_guest: matches!(owner, CartOwner::Session(_)),
@@ -126,6 +146,7 @@ async fn main_fragment(
         notice: None,
         free_shipping_threshold_yen: fees.free_shipping_threshold_yen,
         recently_viewed,
+        recommended,
         earliest_delivery_label: crate::models::delivery::earliest_delivery_label_with_holidays(
             crate::models::jst::jst_today(),
             earliest_off,
@@ -329,6 +350,7 @@ async fn main_response(pool: &PgPool, session: &Session) -> Response {
                     crate::models::jst::jst_today(),
                 ),
                 recently_viewed: Vec::new(),
+                recommended: Vec::new(),
             }
         }
     };

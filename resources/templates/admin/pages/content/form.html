@@ -59,10 +59,16 @@
             {% endif %}
         </label>
         <label>テンプレート <span class="badge-optional">任意</span>
-            <select name="template_id">
-                <option value="">なし（このページのブロックを使う）</option>
-                {% for option in template_options %}<option value="{{ option.id }}"{% if values.template_id == option.id.to_string() %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
-            </select>
+<div class="admin-combobox" data-combobox>
+                <div class="admin-combobox-control">
+                    <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                    <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="テンプレートの一覧を開く"><span aria-hidden="true">▾</span></button>
+                </div>
+<select name="template_id" data-combobox-select>
+                                <option value="">なし（このページのブロックを使う）</option>
+                                {% for option in template_options %}<option value="{{ option.id }}"{% if values.template_id == option.id.to_string() %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+                            </select>
+            </div>
             <span class="admin-field-help">テンプレートを選ぶと、店舗ではこのページのブロックの代わりに、テンプレートのブロックが表示されます。テンプレートを編集すると、このページにも反映されます。</span>
             {% if let Some(message) = template_error %}
             <span class="field-error">{{ message }}</span>

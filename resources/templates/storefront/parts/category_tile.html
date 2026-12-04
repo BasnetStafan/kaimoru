@@ -1,0 +1,14 @@
+{# One category tile: representative image, name and public
+   product count, linking to the category's product list.
+   Expects `tile` (CategoryTile) in scope. #}
+<a class="category-tile" href="/search?category={{ tile.name|urlencode }}">
+    <span class="category-tile-media">
+        {% if !tile.image_path.is_empty() %}
+        <img src="{{ tile.image_path }}" alt="" loading="lazy" decoding="async">
+        {% else %}
+        <img src="/static/images/no-image.svg" alt="">
+        {% endif %}
+    </span>
+    <span class="category-tile-name">{{ tile.name }}</span>
+    <span class="category-tile-count">{{ tile.product_count }}点</span>
+</a>

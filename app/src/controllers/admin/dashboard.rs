@@ -42,6 +42,10 @@ pub async fn dashboard(
         Ok(value) => value,
         Err(e) => return db_error("dashboard", e),
     };
+    let orders_yesterday = match dashboard_service::count_orders_yesterday(&pool).await {
+        Ok(value) => value,
+        Err(e) => return db_error("dashboard", e),
+    };
     let sales = match dashboard_service::sales_today(&pool).await {
         Ok(value) => value,
         Err(e) => return db_error("dashboard", e),
@@ -122,6 +126,7 @@ pub async fn dashboard(
     } else {
         format!("応答なし（{}）", ops.llm_model)
     };
+    let (orders_delta_label, orders_delta_class) = orders_delta(orders_today, orders_yesterday);
     render(DashboardView {
         layout: layout_for(&pool, &admin, &session).await,
         nav: "dashboard",
@@ -137,6 +142,8 @@ pub async fn dashboard(
             weekday_ja(today)
         ),
         orders_today,
+        orders_delta_label,
+        orders_delta_class,
         sales_today: pricing::display_price(sales),
         unshipped,
         open_inquiries: crate::services::inquiry_service::open_count(&pool).await,
@@ -146,6 +153,23 @@ pub async fn dashboard(
         low_stock,
         bars,
     })
+}
+
+/// The orders card's 前日比 line: a signed percent against
+/// yesterday's count, with yesterday's count in parentheses
+/// for context. A zero yesterday has no meaningful percent,
+/// so the line states the fact instead (`前日は0件`).
+fn orders_delta(today: i64, yesterday: i64) -> (String, &'static str) {
+    if yesterday == 0 {
+        return ("前日は0件".to_string(), "flat");
+    }
+    let pct = ((today - yesterday) as f64 * 100.0 / yesterday as f64).round() as i64;
+    let class = match pct.cmp(&0) {
+        std::cmp::Ordering::Greater => "up",
+        std::cmp::Ordering::Less => "down",
+        std::cmp::Ordering::Equal => "flat",
+    };
+    (format!("前日比 {pct:+}%（前日 {yesterday}件）"), class)
 }
 
 /// The Japanese weekday character for a date.

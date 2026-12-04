@@ -1422,6 +1422,134 @@ body.lightbox-open {
     }
 }
 
+/* Active-filter chips (P0-3): the current narrowing, visible
+   and removable one by one above the results grid — on the
+   phone they are the only place the state shows while the
+   filter form sits closed behind its summary. */
+.active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 0;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background-color: var(--tint);
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.filter-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent-dark);
+}
+
+/* Phone-only sort bar (P0-3): hidden wherever the full filter
+   bar is on screen; the 640px block gives it room. */
+.mobile-sort {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .mobile-sort {
+        display: block;
+        margin: 12px 0 0;
+    }
+
+    .mobile-sort-label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .mobile-sort select {
+        flex: 1;
+        min-height: 44px;
+        padding: 8px;
+        font-size: 14px;
+    }
+}
+
+/* Category tiles (P1-2): the category index and the top
+   page's category row show a representative product image
+   and the public count per category instead of a bare text
+   list, so the way in reads like a shop, not an index. */
+.category-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+    margin: 16px 0 24px;
+}
+
+.category-tile {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background-color: var(--surface);
+    overflow: hidden;
+    text-decoration: none;
+    color: var(--ink);
+}
+
+.category-tile:hover {
+    border-color: var(--accent);
+}
+
+.category-tile-media {
+    display: block;
+    aspect-ratio: 4 / 3;
+    background-color: var(--tint);
+}
+
+.category-tile-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.category-tile-name {
+    display: block;
+    padding: 10px 12px 0;
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.category-tile-count {
+    display: block;
+    padding: 2px 12px 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* Tax-class chip (P1-6): every product card names its
+   tax class — standard included — as a small pill under
+   the price, replacing the note only non-standard cards
+   used to carry. */
+.card-tax {
+    margin: 6px 0 0;
+}
+
+.tax-chip {
+    display: inline-block;
+    padding: 1px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background-color: var(--tint);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
 /* D1a: the guest-cart note on the cart page. */
 .cart-guest-note {
     background-color: var(--accent-tint);
@@ -2216,151 +2344,6 @@ body.lightbox-open {
     color: var(--muted-strong);
 }
 
-/* Cart drawer: the slide-out cart the layout's shell hosts
-   and app.js fills from the theme API's session cart. The
-   panel rides the right edge over the quick-add backdrop's
-   dim; the free-shipping block reuses the cart page's
-   ship-progress classes, so the two surfaces read alike. */
-.cart-drawer {
-    position: fixed;
-    inset: 0;
-    /* Above the sticky header (100), the mobile buy bar
-       (90) and the account dropdown (120); the toast region
-       (300) and the lightbox (1200) stay above it. */
-    z-index: 130;
-}
-.cart-drawer[hidden] {
-    display: none;
-}
-.cart-drawer-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(38, 35, 30, 0.5);
-    opacity: 0;
-    transition: opacity 0.25s ease;
-}
-.cart-drawer-panel {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: min(420px, 100vw);
-    height: 100%;
-    background: var(--surface);
-    box-shadow: -12px 0 40px rgba(38, 35, 30, 0.25);
-    transform: translateX(100%);
-    transition: transform 0.25s ease;
-    display: flex;
-    flex-direction: column;
-}
-.cart-drawer.cart-drawer-open .cart-drawer-backdrop {
-    opacity: 1;
-}
-.cart-drawer.cart-drawer-open .cart-drawer-panel {
-    transform: translateX(0);
-}
-@media (prefers-reduced-motion: reduce) {
-    .cart-drawer-backdrop,
-    .cart-drawer-panel {
-        transition: none;
-    }
-}
-body.cart-drawer-lock {
-    overflow: hidden;
-}
-.cart-drawer-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--line);
-}
-.cart-drawer-title {
-    margin: 0;
-    font-size: 1.1rem;
-}
-.cart-drawer-close {
-    border: none;
-    background: none;
-    font-size: 1.4rem;
-    line-height: 1;
-    cursor: pointer;
-    color: var(--muted-strong);
-    padding: 4px 8px;
-}
-.cart-drawer-body {
-    padding: 16px 20px 20px;
-    overflow-y: auto;
-}
-.cart-drawer-lines {
-    list-style: none;
-    margin: 0 0 16px;
-    padding: 0;
-}
-.cart-drawer-line {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-}
-.cart-drawer-line-main {
-    min-width: 0;
-}
-.cart-drawer-line-name {
-    margin: 0 0 2px;
-    font-weight: 600;
-}
-.cart-drawer-line-name a {
-    color: var(--ink);
-    text-decoration: none;
-}
-.cart-drawer-line-variant {
-    margin: 0 0 2px;
-    font-size: 13px;
-    color: var(--muted-strong);
-}
-.cart-drawer-line-unit {
-    margin: 0;
-    font-size: 13px;
-    color: var(--muted-strong);
-}
-.cart-drawer-line-note {
-    margin: 4px 0 0;
-    font-size: 13px;
-}
-.cart-drawer-line-side {
-    text-align: right;
-    flex-shrink: 0;
-}
-.cart-drawer-line-qty {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-}
-.cart-drawer-line-total {
-    margin: 6px 0 0;
-    font-weight: 700;
-}
-.cart-drawer-remove {
-    margin-top: 6px;
-}
-.cart-drawer-totals {
-    margin-bottom: 16px;
-}
-.cart-drawer-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.cart-drawer-actions .primary-button,
-.cart-drawer-actions .secondary-button {
-    text-align: center;
-}
-.cart-drawer-empty {
-    text-align: center;
-    padding: 24px 0;
-}
 .quick-add-content {
     display: flex;
     gap: 16px;
@@ -3578,4 +3561,125 @@ body.cart-drawer-lock {
     display: block;
     height: 100%;
     background: var(--color-accent, #333);
+}
+
+/* Floating cart pill (P2-1): phone widths only, shown by
+   app.js once the cart holds something. Sits below the
+   drawer's layer and above the product page's buy bar. */
+.cart-pill {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 90;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: bold;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    white-space: nowrap;
+}
+.cart-pill[hidden] {
+    display: none;
+}
+body:has(.buy-bar) .cart-pill {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+}
+@media (min-width: 721px) {
+    .cart-pill {
+        display: none;
+    }
+}
+
+/* Loading affordances (P2-2): pending submit buttons and
+   the skeleton cards the results grid swaps to while a
+   full-page filter/search transition is in flight. The
+   guard-disabled rule gives the htmx in-flight guard the
+   same visible pending state. */
+button.is-pending,
+button[data-guard-disabled="1"],
+input[data-guard-disabled="1"],
+select.is-pending {
+    opacity: 0.6;
+    cursor: progress;
+}
+.skeleton-card {
+    pointer-events: none;
+}
+.skeleton-media,
+.skeleton-line {
+    border-radius: 8px;
+    background: linear-gradient(
+        90deg,
+        var(--line) 25%,
+        var(--surface) 50%,
+        var(--line) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.2s linear infinite;
+}
+.skeleton-media {
+    aspect-ratio: 1;
+}
+.skeleton-line {
+    height: 14px;
+    margin-top: 10px;
+}
+.skeleton-line-short {
+    width: 55%;
+}
+@keyframes skeleton-shimmer {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .skeleton-media,
+    .skeleton-line {
+        animation: none;
+    }
+}
+
+/* Postal autofill highlight (P2-5): a filled field carries
+   this class for a moment so the shopper sees what the
+   postal code filled in. */
+.postal-filled {
+    background-color: #fffbeb;
+    box-shadow: 0 0 0 2px #d97706;
+    transition:
+        background-color 0.4s ease,
+        box-shadow 0.4s ease;
+}
+
+/* Zoom affordance on the product main image (P2-7): the
+   lightbox already opens on click — this hint makes that
+   discoverable. It never takes the click itself. */
+.detail-image {
+    position: relative;
+}
+.zoom-hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(31, 26, 23, 0.72);
+    color: #fff;
+    font-size: 12px;
+    pointer-events: none;
+}
+.zoom-hint svg {
+    width: 14px;
+    height: 14px;
 }

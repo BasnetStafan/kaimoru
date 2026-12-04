@@ -50,6 +50,11 @@ pub struct DashboardView {
     pub today_label: String,
     /// Orders placed today, cancelled included.
     pub orders_today: i64,
+    /// The 前日比 line for the orders card, ready to render
+    /// (for example `前日比 +25%（前日 8件）`).
+    pub orders_delta_label: String,
+    /// The delta line's direction class: up, down or flat.
+    pub orders_delta_class: &'static str,
     /// Today's sales total, formatted; cancelled excluded.
     pub sales_today: String,
     /// Orders in received + preparing.

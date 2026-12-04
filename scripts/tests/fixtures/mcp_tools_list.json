@@ -1021,6 +1021,10 @@
             },
             "type": "array"
           },
+          "tax_class_label": {
+            "description": "The card's tax-class chip label: the class's own\nname for every class, the standard rate included\n(where `tax_class_note` is null by design).",
+            "type": "string"
+          },
           "tax_class_note": {
             "description": "The card's tax-class note (※軽減税率対象, 非課税,\n不課税…); null for the standard class.",
             "type": [
@@ -1069,6 +1073,7 @@
           "low_stock_threshold",
           "has_variants",
           "tax_class_note",
+          "tax_class_label",
           "points_earn_per_unit"
         ],
         "type": "object"
@@ -1492,6 +1497,10 @@
                 },
                 "type": "array"
               },
+              "tax_class_label": {
+                "description": "The card's tax-class chip label: the class's own\nname for every class, the standard rate included\n(where `tax_class_note` is null by design).",
+                "type": "string"
+              },
               "tax_class_note": {
                 "description": "The card's tax-class note (※軽減税率対象, 非課税,\n不課税…); null for the standard class.",
                 "type": [
@@ -1540,6 +1549,7 @@
               "low_stock_threshold",
               "has_variants",
               "tax_class_note",
+              "tax_class_label",
               "points_earn_per_unit"
             ],
             "type": "object"

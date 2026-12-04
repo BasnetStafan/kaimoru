@@ -45,6 +45,7 @@ pub mod totp;
 use askama::Template;
 use axum::{
     Router,
+    extract::State,
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
@@ -305,9 +306,15 @@ pub async fn record_not_found(pool: &PgPool, admin: &AdminIdentity, session: &Se
     (StatusCode::NOT_FOUND, render(view)).into_response()
 }
 
-/// Fallback for unmatched `/admin` paths: the same styled 404
-/// as a bare document (no admin session can be assumed here).
-pub async fn not_found() -> Response {
+/// Fallback for unmatched `/admin` paths: the same styled
+/// 404. A signed-in operator gets it inside the admin shell
+/// (a mistyped URL should not eject them from the console);
+/// without a session it stays the bare document, so the page
+/// still confirms nothing about which admin paths exist.
+pub async fn not_found(State(pool): State<PgPool>, session: tower_sessions::Session) -> Response {
+    if let Some(admin) = crate::session::current_admin(&pool, &session).await {
+        return record_not_found(&pool, &admin, &session).await;
+    }
     let body = crate::views::admin::notfound::bare_404_html();
     (StatusCode::NOT_FOUND, Html(body)).into_response()
 }

@@ -414,6 +414,41 @@ pub async fn nav_categories(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
     .await
 }
 
+/// One navigation category as a tile: the name, how many
+/// public products it holds, and a representative image —
+/// the newest public product's image in the category, or
+/// empty when none of its products has one (the tile then
+/// shows the placeholder, like a product card does).
+#[derive(sqlx::FromRow)]
+pub struct CategoryTile {
+    /// Category name (the search filter value).
+    pub name: String,
+    /// Public products in the category.
+    pub product_count: i64,
+    /// Representative product image path; may be empty.
+    pub image_path: String,
+}
+
+/// The navigation categories as tiles: the same universe
+/// and order as [`nav_categories`], with the count and the
+/// representative image the tile grids show.
+pub async fn nav_category_tiles(pool: &PgPool) -> Result<Vec<CategoryTile>, sqlx::Error> {
+    sqlx::query_as::<_, CategoryTile>(
+        "SELECT c.name, COUNT(p.id) AS product_count, \
+                COALESCE((SELECT p2.image_path FROM products p2 \
+                           WHERE p2.category_id = c.id AND p2.status = 'public' \
+                             AND p2.image_path <> '' \
+                           ORDER BY p2.id DESC LIMIT 1), '') AS image_path \
+         FROM categories c \
+         JOIN products p ON p.category_id = c.id AND p.status = 'public' \
+         WHERE c.is_active \
+         GROUP BY c.id, c.name, c.display_order \
+         ORDER BY c.display_order ASC, c.name ASC, c.id ASC",
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// Whether one category is active; `None` when it does not exist.
 pub async fn is_active(pool: &PgPool, id: i64) -> Result<Option<bool>, AppError> {
     sqlx::query_scalar::<_, bool>("SELECT is_active FROM categories WHERE id = $1")

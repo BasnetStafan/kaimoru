@@ -219,6 +219,23 @@ impl Product {
         self.points_earn_percent.unwrap_or(shop_percent)
     }
 
+    /// The tax-class chip label the product cards show:
+    /// the class's own name for EVERY class — the standard
+    /// rate included, where [`Product::tax_class_note`]
+    /// deliberately stays silent. An empty snapshot name
+    /// falls back to the class code's built-in label.
+    pub fn tax_class_chip_label(&self) -> String {
+        if !self.tax_class_name.is_empty() {
+            return self.tax_class_name.clone();
+        }
+        match self.tax_class_code.as_str() {
+            "reduced" => "軽減税率".to_string(),
+            "exempt" => "非課税".to_string(),
+            "out_of_scope" => "不課税".to_string(),
+            _ => "標準税率".to_string(),
+        }
+    }
+
     /// The card note naming a non-standard tax class, for
     /// the card and quick-add price lines: standard-rate
     /// products carry no note, reduced-rate ones the

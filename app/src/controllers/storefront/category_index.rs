@@ -17,7 +17,7 @@ pub fn router() -> Router<PgPool> {
 
 /// Handles GET /categories by rendering every navigation
 /// category (active, holding public products — the nav's
-/// own universe) as a link to its product list.
+/// own universe) as an image tile to its product list.
 async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response {
     // The category index rides the search slot
     // (internal themes design record §2.2): a live theme's search file
@@ -39,7 +39,9 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
         return response;
     }
     let header = super::header_for(&pool, &session, false).await;
-    let categories = product_service::categories(&pool).await.unwrap_or_default();
+    let categories = product_service::category_tiles(&pool)
+        .await
+        .unwrap_or_default();
 
     super::render(CategoryIndexView { header, categories })
 }

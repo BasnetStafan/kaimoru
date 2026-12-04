@@ -1021,7 +1021,7 @@ button.danger,
 }
 
 .admin-notfound {
-    padding: 24px 0;
+    padding: 24px;
 }
 
 /* Stack the admin shell on narrow screens. */
@@ -2088,6 +2088,91 @@ button.danger,
     background: var(--side);
 }
 
+/* While the open button floats over the main column (the
+   sidebar is collapsed), page titles must not slide under
+   it: the main column gains the button's height as top
+   padding. The button and the main column are siblings in
+   the shell, and the button is only unhidden while
+   collapsed, so its visibility is the state signal. */
+.admin-nav-open:not([hidden]) ~ .admin-main {
+    padding-top: 60px;
+}
+
+
+/* Theme library cards (P1-3): each theme as a card with a
+   live preview thumbnail — the editor's own preview frame,
+   scaled down and inert — so 公開する is an informed click.
+   The publish action is the card's primary; editing actions
+   sit in a secondary row. */
+.theme-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+}
+
+.theme-card {
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.theme-card-preview {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: var(--tint);
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+}
+
+.theme-card-preview iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200%;
+    height: 200%;
+    border: 0;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+.theme-card-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.theme-card-name {
+    margin: 0;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.theme-card-draft {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 400;
+}
+
+.theme-card-meta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.theme-card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
 
 /* Payment badge tones (UI programme S3): the fulfilment badge
    keeps the status-* scale; payment gets its own so the two
@@ -3265,6 +3350,46 @@ textarea[data-code-field] {
     height: 60vh;
 }
 
+/* Theme editor syntax highlighting (P1-4): a highlighted
+   <pre> sits under the code field's textarea, which turns
+   transparent-text when the script lights the field (the
+   code-field--lit class). Metrics are copied from the
+   textarea's computed style by theme_admin.js, so the two
+   layers can never drift apart; without the script the
+   field is the plain textarea it always was. */
+.code-highlight {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+    white-space: pre;
+    z-index: 0;
+}
+
+.code-field--lit textarea {
+    position: relative;
+    z-index: 1;
+    color: transparent;
+    caret-color: var(--ink);
+}
+
+.code-field--lit textarea::selection {
+    background: rgba(15, 118, 110, 0.25);
+}
+
+.code-field--lit .code-gutter {
+    z-index: 3;
+}
+
+.code-highlight .tok-com { color: var(--muted); font-style: italic; }
+.code-highlight .tok-str { color: #9A3412; }
+.code-highlight .tok-tag,
+.code-highlight .tok-kw { color: var(--accent-dark); font-weight: 600; }
+.code-highlight .tok-attr,
+.code-highlight .tok-prop { color: var(--gold-dark); }
+.code-highlight .tok-num { color: #9A3412; }
+
 /* DB themes (internal themes design record Phase 3): the library and
    the file editor. */
 .theme-editor-layout {
@@ -3320,4 +3445,71 @@ textarea[data-code-field] {
     border: 1px solid var(--border, #ddd);
     border-radius: 6px;
     background: #fff;
+}
+
+/* Dashboard trend context (P2-3): the orders card's 前日比
+   line and the sales card's 7-day sparkline, reusing the
+   chart bars' palette. */
+.admin-stat-sub {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #6b7280;
+}
+.admin-delta-up {
+    color: #15803d;
+}
+.admin-delta-down {
+    color: #b91c1c;
+}
+.admin-delta-flat {
+    color: #6b7280;
+}
+.admin-spark {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 28px;
+    margin-top: 8px;
+}
+.admin-spark-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: #7fb5ad;
+}
+.admin-spark-bar.today {
+    background: var(--accent);
+}
+
+/* Product form quick-nav + dirty dot (P2-4). */
+.admin-form-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 14px;
+}
+.admin-form-nav a {
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: none;
+}
+.admin-form-nav a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.admin-form-section {
+    scroll-margin-top: 16px;
+}
+.admin-dirty-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #d97706;
+    vertical-align: baseline;
 }

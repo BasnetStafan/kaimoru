@@ -70,7 +70,6 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
     }
 
     let data = tokio::try_join!(
-        product_service::categories(&pool),
         product_service::new_arrivals(&pool),
         product_service::ranking(&pool),
         product_service::event(&pool),
@@ -78,7 +77,7 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
         notice_service::latest(&pool),
     );
 
-    let (categories, new_auto, ranking_auto, event_auto, staff_products, notices) = match data {
+    let (new_auto, ranking_auto, event_auto, staff_products, notices) = match data {
         Ok(values) => values,
         Err(e) => {
             tracing::error!("Failed to load top page data: {e}");
@@ -205,12 +204,19 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
 
     // The category nav shows only the config number of
     // categories; the rest live behind its see-more link
-    // to the category index (the see-more rule).
-    let categories_more = categories.len() > product_service::category_nav_count().max(0) as usize;
-    let categories: Vec<String> = categories
+    // to the category index (the see-more rule). The tiles
+    // carry the row's images and counts; the names stay
+    // for the surfaces that list categories as text.
+    let category_tiles = product_service::category_tiles(&pool)
+        .await
+        .unwrap_or_default();
+    let categories_more =
+        category_tiles.len() > product_service::category_nav_count().max(0) as usize;
+    let category_tiles: Vec<_> = category_tiles
         .into_iter()
         .take(product_service::category_nav_count().max(0) as usize)
         .collect();
+    let categories: Vec<String> = category_tiles.iter().map(|t| t.name.clone()).collect();
 
     // The チェック履歴 rail: this visitor's session history
     // resolved to cards (the former localStorage strip,
@@ -228,6 +234,7 @@ async fn index_handler(session: Session, State(pool): State<PgPool>) -> Response
     let view = HomeView {
         header,
         categories,
+        category_tiles,
         categories_more,
         new_products,
         recently_viewed,

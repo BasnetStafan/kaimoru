@@ -276,6 +276,23 @@ document.addEventListener("submit", (event) => {
     });
 })();
 
+// Section quick-nav (P2-4): the chips above a long form
+// jump to their section and expand it first — a native
+// anchor jump alone lands on a collapsed section whose
+// position then shifts as it opens.
+(() => {
+    document.querySelectorAll(".admin-form-nav a[href^='#']").forEach((link) => {
+        link.addEventListener("click", (event) => {
+            const target = document.querySelector(link.getAttribute("href"));
+            if (!target) return;
+            event.preventDefault();
+            if (target.tagName === "DETAILS") target.open = true;
+            target.scrollIntoView({ block: "start" });
+            history.replaceState(null, "", link.getAttribute("href"));
+        });
+    });
+})();
+
 // Snapshots for the change-detecting confirmations above:
 // what the money-bearing fields of the product edit form
 // and the access-bearing fields of the staff edit form
@@ -321,7 +338,11 @@ document.querySelectorAll("form[data-role-form]").forEach((form) => {
 // Sidebar collapse: the toggle hides the whole sidebar for a
 // wider work area and the floating corner button brings it
 // back; the choice persists per browser. Without a stored
-// choice the sidebar starts open, as it always has.
+// choice the default depends on the width: open on desktop,
+// closed at tablet width and below (defect D2 — stacked full
+// width there, the sidebar otherwise fills the entire first
+// screen before any page content). The first toggle stores
+// the operator's choice, and the stored choice always wins.
 (() => {
     const sidebar = document.querySelector("[data-admin-sidebar]");
     if (!sidebar) {
@@ -341,12 +362,15 @@ document.querySelectorAll("form[data-role-form]").forEach((form) => {
             }
         });
     };
-    let collapsed = false;
+    let stored = null;
     try {
-        collapsed = window.localStorage.getItem(KEY) === "1";
+        stored = window.localStorage.getItem(KEY);
     } catch (error) {
-        collapsed = false;
+        stored = null;
     }
+    let collapsed = stored !== null
+        ? stored === "1"
+        : window.matchMedia("(max-width: 1024px)").matches;
     apply(collapsed);
     buttons.forEach((button) => {
         button.addEventListener("click", () => {

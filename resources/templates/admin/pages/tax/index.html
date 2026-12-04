@@ -31,12 +31,18 @@
         <h2 class="admin-form-section-title">税率を追加</h2>
         <div class="admin-form-row">
             <label>消費税区分 <span class="badge-required">必須</span>
-                <select name="tax_class_id" aria-required="true">
-                    <option value="">選択してください</option>
-                    {% for entry in classes %}
-                    <option value="{{ entry.class.id }}"{% if class_selected(entry.class.id) %} selected{% endif %}>{{ entry.class.name }}</option>
-                    {% endfor %}
-                </select>
+<div class="admin-combobox" data-combobox>
+                    <div class="admin-combobox-control">
+                        <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                        <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="消費税区分の一覧を開く"><span aria-hidden="true">▾</span></button>
+                    </div>
+<select name="tax_class_id" data-combobox-select aria-required="true">
+                                        <option value="">選択してください</option>
+                                        {% for entry in classes %}
+                                        <option value="{{ entry.class.id }}"{% if class_selected(entry.class.id) %} selected{% endif %}>{{ entry.class.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                </div>
                 {% if let Some(message) = class_error %}
                 <span class="field-error">{{ message }}</span>
                 {% endif %}

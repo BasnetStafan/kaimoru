@@ -46,6 +46,11 @@ pub struct CartMainView {
     /// The visitor's recently-viewed products for the
     /// チェック履歴 rail at the foot of the cart main.
     pub recently_viewed: Vec<crate::views::storefront::product_card::ProductCard>,
+    /// Staff-pick products for the empty cart's おすすめ商品
+    /// rail: filled only when the cart is empty and the
+    /// visitor has no recently-viewed rail to show, so a
+    /// first-time visitor never meets a dead end.
+    pub recommended: Vec<crate::views::storefront::product_card::ProductCard>,
 }
 
 impl CartMainView {

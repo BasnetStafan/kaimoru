@@ -70,6 +70,43 @@
         </form>
         </details>
 
+        {# Active filters as removable chips: on the phone the
+           filter form sits closed behind its summary, so without
+           these the shopper cannot see (or undo) what is narrowing
+           the results. Each chip links to this search with exactly
+           that one filter dropped; the sort below stays visible
+           for the same reason. #}
+        {% if !category.is_empty() || !tag_slug.is_empty() || in_stock || !min_price.is_empty() || !max_price.is_empty() %}
+        <div class="active-filters" aria-label="適用中の絞り込み">
+            {% if !category.is_empty() %}<a class="filter-chip" href="/search?q={{ query|urlencode }}{% if !tag_slug.is_empty() %}&amp;tag={{ tag_slug }}{% endif %}&amp;sort={{ sort }}{% if in_stock %}&amp;in_stock=1{% endif %}{% if !min_price.is_empty() %}&amp;min_price={{ min_price|urlencode }}{% endif %}{% if !max_price.is_empty() %}&amp;max_price={{ max_price|urlencode }}{% endif %}" aria-label="カテゴリー「{{ category }}」の絞り込みを解除">カテゴリー: {{ category }}<span aria-hidden="true"> ×</span></a>{% endif %}
+            {% if !tag_slug.is_empty() %}<a class="filter-chip" href="/search?q={{ query|urlencode }}&amp;category={{ category|urlencode }}&amp;sort={{ sort }}{% if in_stock %}&amp;in_stock=1{% endif %}{% if !min_price.is_empty() %}&amp;min_price={{ min_price|urlencode }}{% endif %}{% if !max_price.is_empty() %}&amp;max_price={{ max_price|urlencode }}{% endif %}" aria-label="タグの絞り込みを解除">タグ: {% if let Some(label) = tag_label %}{{ label }}{% else %}{{ tag_slug }}{% endif %}<span aria-hidden="true"> ×</span></a>{% endif %}
+            {% if in_stock %}<a class="filter-chip" href="/search?q={{ query|urlencode }}&amp;category={{ category|urlencode }}{% if !tag_slug.is_empty() %}&amp;tag={{ tag_slug }}{% endif %}&amp;sort={{ sort }}{% if !min_price.is_empty() %}&amp;min_price={{ min_price|urlencode }}{% endif %}{% if !max_price.is_empty() %}&amp;max_price={{ max_price|urlencode }}{% endif %}" aria-label="在庫ありのみの絞り込みを解除">在庫ありのみ<span aria-hidden="true"> ×</span></a>{% endif %}
+            {% if !min_price.is_empty() || !max_price.is_empty() %}<a class="filter-chip" href="/search?q={{ query|urlencode }}&amp;category={{ category|urlencode }}{% if !tag_slug.is_empty() %}&amp;tag={{ tag_slug }}{% endif %}&amp;sort={{ sort }}{% if in_stock %}&amp;in_stock=1{% endif %}" aria-label="価格の絞り込みを解除">価格: {% if !min_price.is_empty() && !max_price.is_empty() %}{{ min_price }}円 〜 {{ max_price }}円{% else if !min_price.is_empty() %}{{ min_price }}円以上{% else %}{{ max_price }}円以下{% endif %}<span aria-hidden="true"> ×</span></a>{% endif %}
+        </div>
+        {% endif %}
+
+        {# Phone-only sort: the most-used listing control, kept
+           outside the collapsed filter panel. Changing it submits
+           at once (app.js, data-autosubmit); the full form above
+           keeps its explicit 絞り込む submit. #}
+        <form method="get" action="/search" class="mobile-sort">
+            <input type="hidden" name="q" value="{{ query }}">
+            {% if !category.is_empty() %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+            {% if !tag_slug.is_empty() %}<input type="hidden" name="tag" value="{{ tag_slug }}">{% endif %}
+            {% if in_stock %}<input type="hidden" name="in_stock" value="1">{% endif %}
+            {% if !min_price.is_empty() %}<input type="hidden" name="min_price" value="{{ min_price }}">{% endif %}
+            {% if !max_price.is_empty() %}<input type="hidden" name="max_price" value="{{ max_price }}">{% endif %}
+            <label class="mobile-sort-label">並び順
+                <select name="sort" data-autosubmit aria-label="並び順">
+                    <option value="recommended" {% if sort == "recommended" %}selected{% endif %}>おすすめ順</option>
+                    <option value="new" {% if sort == "new" %}selected{% endif %}>新着順</option>
+                    <option value="price_asc" {% if sort == "price_asc" %}selected{% endif %}>価格が安い順</option>
+                    <option value="price_desc" {% if sort == "price_desc" %}selected{% endif %}>価格が高い順</option>
+                    <option value="rating" {% if sort == "rating" %}selected{% endif %}>評価が高い順</option>
+                </select>
+            </label>
+        </form>
+
         {% if products.is_empty() && error_message.is_none() %}
             <div class="no-results empty-state">
                 <p class="empty-state-title">条件に合う商品が見つかりませんでした</p>

@@ -24,6 +24,10 @@ pub struct LoginView {
     pub header: Header,
     /// Error to show, if any.
     pub error: Option<String>,
+    /// One-line explanation of why the visitor was sent
+    /// to the login page, when the page that bounced them
+    /// asked for one (today only the favourite buttons).
+    pub notice: Option<String>,
     /// Email entered before, kept after an error.
     pub email: String,
     /// Validated return path after login; empty for the default.

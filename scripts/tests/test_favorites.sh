@@ -67,7 +67,7 @@ create_account $FAV2_EMAIL && ok "second fixture created" || { ng "second fixtur
 
 echo "-- guest: the card toggle is a login link, and a guest POST goes to login"
 curl -s $BASE/ -o /tmp/fav_home_g.html
-grep -q "href=\"/login?next=/products/$PID\"" /tmp/fav_home_g.html && ok "guest card shows the login link" || ng "guest card shows the login link"
+grep -q "href=\"/login?next=/products/$PID&amp;from=favorite\"" /tmp/fav_home_g.html && ok "guest card shows the login link" || ng "guest card shows the login link"
 GJ=/tmp/fav_guest.txt; rm -f $GJ
 curl -s -c $GJ $BASE/ -o /tmp/fav_home_g2.html; T=$(csrf /tmp/fav_home_g2.html)
 R=$(curl -s -b $GJ -o /dev/null -w "%{http_code} %{redirect_url}" -X POST $BASE/favorites/$PID/toggle --data-urlencode "$CT=$T")

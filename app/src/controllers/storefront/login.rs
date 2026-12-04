@@ -60,7 +60,17 @@ pub fn router() -> Router<PgPool> {
 pub struct LoginQuery {
     /// Return path requested by a member-only page, if any.
     next: Option<String>,
+    /// Which member-only control sent the visitor here, when
+    /// it wants the page to say why (today only `favorite`,
+    /// from the product cards' favourite buttons).
+    from: Option<String>,
 }
+
+/// The one-line explanation the login page shows when a
+/// guest was bounced here by a favourite button: without it
+/// the redirect reads as a malfunction, not a sign-in ask.
+const FAVORITE_LOGIN_NOTICE: &str =
+    "お気に入りへの追加にはログインが必要です。ログイン後、商品ページに戻ります。";
 
 /// Form posted by the login page.
 #[derive(Deserialize)]
@@ -84,12 +94,17 @@ async fn login_page(
         return Redirect::to("/").into_response();
     }
     let next = safe_next(query.next.as_deref()).unwrap_or_default();
+    let notice = match query.from.as_deref() {
+        Some("favorite") => Some(FAVORITE_LOGIN_NOTICE.to_string()),
+        _ => None,
+    };
     render(LoginView {
         // The flash is taken here (not only on the top page):
         // the password reset flow lands on this page with its
         // completion message.
         header: header_for(&pool, &session, true).await,
         error: None,
+        notice,
         email: String::new(),
         sns: sns_block(&next, false),
         next,
@@ -110,6 +125,7 @@ async fn login_submit(
     let back = async |message: String| LoginView {
         header: header_for(&pool, &session, false).await,
         error: Some(message),
+        notice: None,
         email: form.email.clone(),
         sns: sns_block(&next, false),
         next: next.clone(),

@@ -9,14 +9,14 @@
 {% for block in blocks %}{% if block.key == "categories" %}
     <nav class="category-nav" aria-label="カテゴリー">
         <h2>{{ block.heading }}</h2>
-        <ul>
-            {% for category in categories %}
-                <li><a href="/search?category={{ category|urlencode }}">{{ category }}</a></li>
+        <div class="category-tiles">
+            {% for tile in category_tiles %}
+                {% include "storefront/parts/category_tile.html" %}
             {% endfor %}
-            {% if categories_more %}
-                <li><a href="/categories">全てのカテゴリー</a></li>
-            {% endif %}
-        </ul>
+        </div>
+        {% if categories_more %}
+            <p class="section-more"><a href="/categories">全てのカテゴリー</a></p>
+        {% endif %}
     </nav>
 {% else if block.key == "hero" %}{% if let Some(hero) = hero %}
     <section class="hero{% if !hero.images.is_empty() %} hero-with-image{% endif %}">

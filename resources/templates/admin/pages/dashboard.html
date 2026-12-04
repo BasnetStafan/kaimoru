@@ -11,10 +11,14 @@
     <div class="admin-stat-card">
         <p class="admin-stat-label">本日の注文</p>
         <p class="admin-stat-value">{{ orders_today }}<span class="admin-stat-unit">件</span></p>
+        <p class="admin-stat-sub admin-delta-{{ orders_delta_class }}">{{ orders_delta_label }}</p>
     </div>
     <div class="admin-stat-card">
         <p class="admin-stat-label">本日の売上</p>
         <p class="admin-stat-value">{{ sales_today }}</p>
+        <div class="admin-spark" role="img" aria-label="直近7日の売上推移">
+            {% for bar in bars %}<span class="admin-spark-bar{% if bar.is_today %} today{% endif %}" style="height: {{ bar.height_pct }}%" title="{{ bar.label }} {{ bar.amount }}"></span>{% endfor %}
+        </div>
     </div>
     <a class="admin-stat-card admin-stat-link" href="/admin/orders?status=unshipped">
         <p class="admin-stat-label">未発送の注文</p>

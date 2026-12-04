@@ -401,8 +401,12 @@ img.hero-slide,
 }
 
 @media (max-width: 640px) {
+    /* 4:3 on phones: at 16:9 the band is shorter than the
+       overlay copy (headline + subtext), which then clips
+       against the slider's top edge. The taller crop is
+       the usual phone hero shape and always fits the copy. */
     .hero-slider {
-        aspect-ratio: 16 / 9;
+        aspect-ratio: 4 / 3;
     }
 
     .hero-overlay {
@@ -951,7 +955,7 @@ img.hero-slide,
            actions, search) share tighter vertical padding and
            row gaps so content starts higher. Nothing is hidden;
            every row keeps its full tap height. */
-        padding: 8px 20px;
+        padding: 8px 16px;
         gap: 8px 12px;
     }
 
@@ -1013,8 +1017,8 @@ img.hero-slide,
            group share the row down to ~360px widths. */
         flex: none;
         white-space: nowrap;
-        font-size: 15px;
-        letter-spacing: 0.06em;
+        font-size: 14px;
+        letter-spacing: 0.02em;
     }
 
     .site-nav {
@@ -1033,6 +1037,37 @@ img.hero-slide,
     .coupon-band {
         padding: 6px 20px;
         gap: 6px;
+    }
+}
+
+/* Cart badge on phones: an overlay pinned to the cart
+   link's corner, out of the layout flow, so the count
+   appearing (or changing) can never reflow the header
+   row. Defect D1: the header grew 102px -> 148px on the
+   first add-to-cart when the badge's width pushed the
+   icon nav onto a second row. */
+@media (max-width: 720px) {
+    .site-nav .nav-link:has(.cart-badge) {
+        position: relative;
+    }
+
+    .site-nav .cart-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        margin-left: 0;
+        padding: 0 5px;
+        line-height: 1.6;
+        pointer-events: none;
+    }
+}
+
+/* Very small phones: the wordmark gives way to the home
+   icon alone (the link keeps its accessible name), so the
+   logo and the icon nav keep sharing the first row. */
+@media (max-width: 360px) {
+    .logo-text {
+        display: none;
     }
 }
 

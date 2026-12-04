@@ -7,12 +7,10 @@
         {% include "storefront/parts/breadcrumb.html" %}
         <h1>カテゴリーから探す</h1>
         {% if !categories.is_empty() %}
-        <nav class="category-nav" aria-label="カテゴリー">
-            <ul>
-                {% for category in categories %}
-                    <li><a href="/search?category={{ category|urlencode }}">{{ category }}</a></li>
-                {% endfor %}
-            </ul>
+        <nav class="category-tiles" aria-label="カテゴリー">
+            {% for tile in categories %}
+                {% include "storefront/parts/category_tile.html" %}
+            {% endfor %}
         </nav>
         {% else %}
         <div class="empty-state empty-state-plain"><p>カテゴリーは準備中です。</p></div>

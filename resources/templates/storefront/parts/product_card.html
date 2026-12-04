@@ -9,7 +9,7 @@
         <p class="rating"><span class="stars">★</span>{{ card.rating.average_text() }}（{{ card.rating.rating_count }}件）</p>
     {% endif %}
     <p class="price">{% if card.product.sale_active() %}<span class="regular-price">{{ card.product.formatted_regular_price() }}</span> {% endif %}{{ card.product.formatted_price() }}(税込)</p>
-    {% if let Some(note) = card.product.tax_class_note() %}<p class="card-tax-note">{{ note }}</p>{% endif %}
+    <p class="card-tax"><span class="tax-chip">{{ card.product.tax_class_chip_label() }}</span></p>
     <div class="card-cart">
         {% if card.action_is_in_cart() %}
             <button type="button" class="add-cart-button" disabled>カートに追加済み</button>

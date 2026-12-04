@@ -238,6 +238,19 @@ pub async fn categories(pool: &PgPool) -> Result<Vec<String>, AppError> {
     Ok(names)
 }
 
+/// The navigation categories as tiles (name, public
+/// product count, representative image) for the category
+/// index and the top page's category row. Not cached like
+/// the names: only those two pages read it, and each
+/// already runs heavier queries of its own.
+pub async fn category_tiles(
+    pool: &PgPool,
+) -> Result<Vec<category_repository::CategoryTile>, AppError> {
+    category_repository::nav_category_tiles(pool)
+        .await
+        .map_err(|e| AppError::db("nav category tiles", e))
+}
+
 /// Drops the cached navigation names, so the next
 /// [`categories`] call re-reads them. The admin category
 /// service calls this after a create, update or delete

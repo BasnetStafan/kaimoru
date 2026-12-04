@@ -214,11 +214,17 @@
         {% else %}
         <form method="post" action="/admin/orders/{{ order.id }}/shipments/{{ s.id }}/ship" class="admin-inline-form">
             <label>配送会社
-                <select name="carrier" aria-required="true">
-                    {% for c in carrier_options() %}
-                    <option value="{{ c.code }}">{{ c.label }}</option>
-                    {% endfor %}
-                </select>
+<div class="admin-combobox" data-combobox>
+                    <div class="admin-combobox-control">
+                        <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                        <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="配送会社の一覧を開く"><span aria-hidden="true">▾</span></button>
+                    </div>
+<select name="carrier" data-combobox-select aria-required="true">
+                                        {% for c in carrier_options() %}
+                                        <option value="{{ c.code }}">{{ c.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                </div>
             </label>
             <label>伝票番号 <input type="text" name="tracking_number"></label>
             <button type="submit" class="primary-button">この出荷を発送する</button>
@@ -258,12 +264,18 @@
             </select>
         </label>
         <label data-shipping-field>配送会社（発送済みにする場合）
-            <select name="carrier">
-                <option value="">指定なし</option>
-                {% for c in carrier_options() %}
-                <option value="{{ c.code }}" {% if c.selected %}selected{% endif %}>{{ c.label }}</option>
-                {% endfor %}
-            </select>
+<div class="admin-combobox" data-combobox>
+                <div class="admin-combobox-control">
+                    <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                    <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="配送会社の一覧を開く"><span aria-hidden="true">▾</span></button>
+                </div>
+<select name="carrier" data-combobox-select>
+                                <option value="">指定なし</option>
+                                {% for c in carrier_options() %}
+                                <option value="{{ c.code }}" {% if c.selected %}selected{% endif %}>{{ c.label }}</option>
+                                {% endfor %}
+                            </select>
+            </div>
         </label>
         <label data-shipping-field>お問い合わせ伝票番号（発送済みにする場合）
             <input type="text" name="tracking_number" value="{{ tracking_number_value() }}" autocomplete="off">

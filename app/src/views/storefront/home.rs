@@ -20,6 +20,10 @@ pub struct HomeView {
     pub header: Header,
     /// Category names for the category navigation.
     pub categories: Vec<String>,
+    /// The same categories as tiles (image + product
+    /// count) for the category row; same truncation as
+    /// the names.
+    pub category_tiles: Vec<crate::repositories::category_repository::CategoryTile>,
     /// Whether more categories exist than the nav shows:
     /// the nav links to the category index only then.
     pub categories_more: bool,

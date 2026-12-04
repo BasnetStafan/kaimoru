@@ -18,6 +18,11 @@ pub async fn count_orders_today(pool: &PgPool) -> Result<i64, AppError> {
     order_repository::count_orders_today(pool).await
 }
 
+/// Orders placed yesterday (Japan time), cancelled included.
+pub async fn count_orders_yesterday(pool: &PgPool) -> Result<i64, AppError> {
+    order_repository::count_orders_yesterday(pool).await
+}
+
 /// Sales total for today (Japan time), cancelled excluded.
 pub async fn sales_today(pool: &PgPool) -> Result<i64, AppError> {
     order_repository::sales_today(pool).await

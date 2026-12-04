@@ -27,8 +27,20 @@
 {% endif %}
 
 <form method="post" action="{{ action }}" class="admin-form" id="admin-product-form" data-unsaved-guard>
+    <nav class="admin-form-nav" aria-label="セクションへ移動">
+        <a href="#section-basic">基本情報</a>
+        <a href="#section-images">商品画像</a>
+        <a href="#section-price">価格・消費税</a>
+        <a href="#section-taxonomy">カテゴリー・タグ</a>
+        <a href="#section-variants">バリエーション</a>
+        <a href="#section-stock">在庫管理</a>
+        <a href="#section-shipping">配送設定</a>
+        <a href="#section-description">商品説明</a>
+        <a href="#section-seo">SEO設定</a>
+        <a href="#section-publish">公開設定</a>
+    </nav>
     {% if !expected.is_empty() %}<input type="hidden" name="expected" value="{{ expected }}">{% endif %}
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-basic" open>
         <summary class="admin-form-section-title">基本情報</summary>
 
         <label>商品名 <span class="badge-required">必須</span>
@@ -79,7 +91,7 @@
         </label>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-images" open>
         <summary class="admin-form-section-title">商品画像</summary>
         <fieldset class="admin-fieldset">
             <legend>画像 <span class="badge-optional">任意</span></legend>
@@ -129,15 +141,21 @@
         </fieldset>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-price" open>
         <summary class="admin-form-section-title">価格・消費税</summary>
 
         <label>消費税区分 <span class="badge-required">必須</span>
-            <select name="tax_class_id" data-rounding="{{ tax_rounding }}" aria-required="true"{% if readonly %} disabled{% endif %}>
-                {% for option in tax_class_options %}
-                <option value="{{ option.id }}" data-rate="{{ option.rate_percent }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
-                {% endfor %}
-            </select>
+<div class="admin-combobox" data-combobox>
+                <div class="admin-combobox-control">
+                    <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                    <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="消費税区分の一覧を開く"><span aria-hidden="true">▾</span></button>
+                </div>
+<select name="tax_class_id" data-combobox-select data-rounding="{{ tax_rounding }}" aria-required="true"{% if readonly %} disabled{% endif %}>
+                                {% for option in tax_class_options %}
+                                <option value="{{ option.id }}" data-rate="{{ option.rate_percent }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+                                {% endfor %}
+                            </select>
+            </div>
             <span class="admin-field-help">食品などは軽減税率、医療品などは非課税を選んでください。税額は注文ごとに、注文日の税率で区分ごとに計算されます。</span>
             {% if let Some(message) = error_for("tax_class_id") %}
             <span class="field-error">{{ message }}</span>
@@ -214,7 +232,7 @@
         </div>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-taxonomy" open>
         <summary class="admin-form-section-title">カテゴリー・タグ</summary>
 
         <label>カテゴリー <span class="badge-required">必須</span>
@@ -260,7 +278,7 @@
         </fieldset>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-variants" open>
         <summary class="admin-form-section-title">バリエーション</summary>
         <fieldset class="admin-fieldset" id="variant-editor"{% if readonly %} data-readonly="1"{% endif %}>
             <legend>バリエーション <span class="badge-optional">任意</span></legend>
@@ -313,7 +331,7 @@
         </fieldset>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-stock" open>
         <summary class="admin-form-section-title">在庫管理</summary>
 
         <label class="admin-check">
@@ -349,7 +367,7 @@
         {% endif %}
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-shipping" open>
         <summary class="admin-form-section-title">配送設定</summary>
 
         <div class="admin-form-row">
@@ -402,7 +420,7 @@
         </label>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-description" open>
         <summary class="admin-form-section-title">商品説明</summary>
 
         <label>商品説明（標準） <span class="badge-optional">任意</span>
@@ -436,7 +454,7 @@
         </label>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-seo" open>
         <summary class="admin-form-section-title">SEO設定</summary>
 
         <label>URLスラッグ <span class="badge-optional">任意</span>
@@ -464,7 +482,7 @@
         </label>
     </details>
 
-    <details class="admin-form-section" open>
+    <details class="admin-form-section" id="section-publish" open>
         <summary class="admin-form-section-title">公開設定</summary>
 
         <div class="admin-form-row">
@@ -520,7 +538,7 @@
 
     {% if !readonly %}
     <div class="admin-form-actions">
-        <p class="admin-unsaved-note" data-unsaved-note hidden>未保存の変更があります</p>
+        <p class="admin-unsaved-note" data-unsaved-note hidden><span class="admin-dirty-dot" aria-hidden="true"></span>未保存の変更があります</p>
         <button type="submit" class="primary-button">保存する</button>
         <button type="submit" class="secondary-button" name="save_as" value="draft">下書きで保存</button>
         <a class="secondary-button" href="/admin/products">キャンセル</a>

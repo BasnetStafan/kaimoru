@@ -65,6 +65,23 @@
         return state;
     }
 
+    // Briefly highlights a field the lookup just filled, so
+    // the shopper sees what the postal code did and trusts
+    // it; the class removes itself and the field returns to
+    // its normal styling.
+    function flash(field) {
+        if (!field) {
+            return;
+        }
+        field.classList.remove("postal-filled");
+        // Restart the highlight when a field is refilled.
+        void field.offsetWidth;
+        field.classList.add("postal-filled");
+        setTimeout(function () {
+            field.classList.remove("postal-filled");
+        }, 1800);
+    }
+
     function fieldsFor(postal) {
         var scope = postal.closest("form") || document;
         return {
@@ -123,6 +140,7 @@
             if (street && (!street.value || street.value === state.pickedTown)) {
                 street.value = picker.value;
                 state.pickedTown = picker.value;
+                flash(street);
             }
         });
         postal.after(picker);
@@ -171,6 +189,8 @@
                 clearNote(state);
                 setPrefecture(fields.prefecture, results[0].prefecture);
                 fields.city.value = results[0].city;
+                flash(fields.prefecture);
+                flash(fields.city);
                 var towns = [];
                 results.forEach(function (result) {
                     if (result.town && towns.indexOf(result.town) === -1) {
@@ -182,6 +202,7 @@
                     if (!fields.street.value) {
                         fields.street.value = towns[0];
                         state.pickedTown = towns[0];
+                        flash(fields.street);
                     }
                 } else if (towns.length > 1) {
                     showPicker(postal, state, towns);

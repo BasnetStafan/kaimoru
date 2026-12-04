@@ -111,6 +111,16 @@
         {% endif %}
     </div>
 {% endif %}
+{% if main.lines.is_empty() && !main.recommended.is_empty() %}
+<section class="recently-viewed cart-recommended">
+    <h2>おすすめ商品</h2>
+    <div class="product-grid">
+        {% for card in main.recommended %}
+            {% include "storefront/parts/product_card.html" %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% if !main.recently_viewed.is_empty() %}
 <section class="recently-viewed">
     <h2>最近見た商品</h2>

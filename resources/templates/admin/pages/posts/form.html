@@ -34,12 +34,18 @@
             {% endif %}
         </label>
         <label>カテゴリ <span class="badge-optional">任意</span>
-            <select name="category_id">
-                <option value="">カテゴリなし</option>
-                {% for option in category_options %}
-                <option value="{{ option.id }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>
-                {% endfor %}
-            </select>
+<div class="admin-combobox" data-combobox>
+                <div class="admin-combobox-control">
+                    <input type="text" data-combobox-input placeholder="検索するか、一覧から選んでください" autocomplete="off">
+                    <button type="button" class="admin-combobox-toggle" data-combobox-toggle aria-label="ブログカテゴリの一覧を開く"><span aria-hidden="true">▾</span></button>
+                </div>
+<select name="category_id" data-combobox-select>
+                                <option value="">カテゴリなし</option>
+                                {% for option in category_options %}
+                                <option value="{{ option.id }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>
+                                {% endfor %}
+                            </select>
+            </div>
             <span class="admin-field-help">カテゴリは「ブログカテゴリ」から登録します。</span>
             {% if let Some(message) = category_error %}
             <span class="field-error">{{ message }}</span>

@@ -427,8 +427,11 @@
     var rating = fmt.ratingText(p);
     if (rating) card.appendChild(h("p", "km-rating rating", rating));
     card.appendChild(priceBlock(p));
-    if (p.tax_class_note) {
-      card.appendChild(h("p", "km-card-tax-note card-tax-note", p.tax_class_note));
+    if (p.tax_class_label) {
+      var taxChip = h("span", "km-tax-chip tax-chip", p.tax_class_label);
+      var taxRow = h("p", "km-card-tax card-tax");
+      taxRow.appendChild(taxChip);
+      card.appendChild(taxRow);
     }
 
     var actions = h("div", "km-card-actions card-cart");
@@ -894,7 +897,9 @@
     }
     renderGuest() {
       var link = h("a", "km-wishlist-toggle favorite-toggle favorite-toggle-guest");
-      link.setAttribute("href", "/login?next=/products/" + this.productId);
+      link.setAttribute("href", "/login?next=/products/" + this.productId + "&from=favorite");
+      link.setAttribute("aria-label", "お気に入りに追加");
+      link.setAttribute("title", "お気に入りへの追加にはログインが必要です");
       link.appendChild(heartIcon());
       link.appendChild(h("span", "favorite-label", "お気に入りに追加"));
       this.replaceChildren(link);
